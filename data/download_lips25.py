@@ -38,5 +38,14 @@ def download(dest: str) -> str:
     return commit
 
 
+def add_paths(dest: str, *paths: str) -> None:
+    """Add single repo files (e.g. one MACE model) to the sparse checkout; blobs fetched on demand."""
+    missing = [p for p in paths if not os.path.exists(os.path.join(dest, p.lstrip("/")))]
+    if missing:
+        _git("sparse-checkout", "add", *["/" + p.lstrip("/") for p in missing], cwd=dest)
+    for p in paths:
+        print(f"{p}: {os.path.getsize(os.path.join(dest, p.lstrip('/')))} bytes")
+
+
 if __name__ == "__main__":
     download(sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(__file__), "lips-25-repo"))

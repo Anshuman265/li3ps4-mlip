@@ -1,0 +1,11 @@
+# Published LiPS-25 MACE (graph-pes format), reference bar only: cutoff sweep, 6 A, repeat 1.
+# modal run modal_app.py::evaluate --config configs/mace_ref.yaml   (runs in the graph-pes image)
+run_name: mace_ref
+model:
+  name: graphpes
+  path: /vol/lips-25-repo/models/mace-models/cutoff/model_mace_cutoff_6_1.pt
+  cutoff: 6.0
+train:
+  dtype: float32
+modal:
+  image: mace

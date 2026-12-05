@@ -10,3 +10,5 @@ cache/
 .ipynb_checkpoints/
 *.egg-info/
 results/**/*.npz
+.venv-mace/
+md/

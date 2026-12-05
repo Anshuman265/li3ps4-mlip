@@ -16,7 +16,7 @@ import numpy as np
 import torch
 
 from .dataset import collate, load_split, subsample
-from .models import build_model
+from .models import PRETRAINED, build_model
 from .train import DTYPES
 
 GROUP_ORDER = ["overall", "Crystalline", "AIMD", "iter", "RHS", "Supercell", "dimers", "Li3PS4"]
@@ -28,6 +28,22 @@ def load_model(checkpoint: str, device="cpu", dtype=torch.float32):
     model.load_state_dict(ck["model"])
     model.to(device=device, dtype=dtype).eval()
     return model, ck
+
+
+def resolve_model(cfg: dict, runs_dir: str, device="cpu", dtype=torch.float32, which: str = "best.pt"):
+    """Model for a run config: published file for pretrained entries, else <runs_dir>/<run_name>/best.pt.
+
+    Returns (model, meta) with meta = {run_name, model, checkpoint, checkpoint_epoch, dtype}.
+    """
+    if cfg["model"]["name"] in PRETRAINED:
+        model = build_model(cfg["model"]).to(device=device, dtype=dtype).eval()
+        meta = {"checkpoint": cfg["model"].get("path"), "checkpoint_epoch": None}
+    else:
+        ckpt = os.path.join(runs_dir, cfg["run_name"], which)
+        model, ck = load_model(ckpt, device, dtype)
+        meta = {"checkpoint": ckpt, "checkpoint_epoch": ck.get("epoch")}
+    meta.update(run_name=cfg["run_name"], model=cfg["model"]["name"], cutoff=float(cfg["model"]["cutoff"]))
+    return model, meta
 
 
 def predict(model, records, device, dtype, batch_size=16):
@@ -87,7 +103,7 @@ def markdown_table(metrics: dict, title: str = "") -> str:
 
 
 def run_evaluation(
-    checkpoint: str,
+    source,
     data_dir: str,
     out_dir: str,
     split: str = "test",
@@ -96,21 +112,32 @@ def run_evaluation(
     device: str | None = None,
     batch_size: int = 16,
     max_frames: int | None = None,
+    runs_dir: str = "runs",
 ) -> dict:
+    """`source` is a checkpoint path (our models) or a run config dict (any registered model)."""
     device = device or ("cuda" if torch.cuda.is_available() else "cpu")
-    ck_meta = torch.load(checkpoint, map_location="cpu", weights_only=False)
-    dtype = dtype or ck_meta.get("config", {}).get("train", {}).get("dtype", "float32")
-    model, ck = load_model(checkpoint, device, DTYPES[dtype])
-    cutoff = float(ck["model_config"]["cutoff"])
+    if isinstance(source, dict):
+        dtype = dtype or source.get("train", {}).get("dtype", "float32")
+        model, meta = resolve_model(source, runs_dir, device, DTYPES[dtype])
+    else:
+        ck_meta = torch.load(source, map_location="cpu", weights_only=False)
+        dtype = dtype or ck_meta.get("config", {}).get("train", {}).get("dtype", "float32")
+        model, ck = load_model(source, device, DTYPES[dtype])
+        meta = {
+            "run_name": ck.get("config", {}).get("run_name", os.path.basename(os.path.dirname(source))),
+            "model": ck["model_config"]["name"], "checkpoint": source, "checkpoint_epoch": ck.get("epoch"),
+            "cutoff": float(ck["model_config"]["cutoff"]),
+        }
+    cutoff = meta["cutoff"]
     records = subsample(load_split(data_dir, split, cutoff, cache_dir), max_frames)
     preds = predict(model, records, device, DTYPES[dtype], batch_size)
     metrics = compute_metrics(records, preds)
-    run_name = ck.get("config", {}).get("run_name", os.path.basename(os.path.dirname(checkpoint)))
+    run_name = meta["run_name"]
     result = {
         "run_name": run_name,
-        "model": ck["model_config"]["name"],
-        "checkpoint": checkpoint,
-        "checkpoint_epoch": ck.get("epoch"),
+        "model": meta["model"],
+        "checkpoint": meta["checkpoint"],
+        "checkpoint_epoch": meta["checkpoint_epoch"],
         "split": split,
         "dtype": dtype,
         "metrics": metrics,
@@ -130,14 +157,19 @@ def run_evaluation(
         li3ps4=np.array([r["li3ps4"] for r in records]),
     )
     result["markdown"] = markdown_table(
-        metrics, f"{run_name} ({result['model']}, epoch {result['checkpoint_epoch']}) — {split} split"
+        metrics,
+        f"{run_name} ({result['model']}, "
+        + (f"epoch {result['checkpoint_epoch']}" if result["checkpoint_epoch"] is not None else "published model")
+        + f") — {split} split",
     )
     return result
 
 
 def main():
     p = argparse.ArgumentParser()
-    p.add_argument("--checkpoint", required=True)
+    p.add_argument("--checkpoint", help="our checkpoint (.pt); or use --config")
+    p.add_argument("--config", help="run config yaml (any registered model, incl. pretrained)")
+    p.add_argument("--runs-dir", default="runs")
     p.add_argument("--data-dir", required=True)
     p.add_argument("--out-dir", required=True)
     p.add_argument("--cache-dir", default=None)
@@ -145,7 +177,10 @@ def main():
     p.add_argument("--dtype", default=None)
     p.add_argument("--max-frames", type=int, default=None)
     a = p.parse_args()
-    res = run_evaluation(a.checkpoint, a.data_dir, a.out_dir, a.split, a.cache_dir, a.dtype, max_frames=a.max_frames)
+    import yaml
+
+    source = a.checkpoint if a.checkpoint else yaml.safe_load(open(a.config))
+    res = run_evaluation(source, a.data_dir, a.out_dir, a.split, a.cache_dir, a.dtype, max_frames=a.max_frames, runs_dir=a.runs_dir)
     with open(os.path.join(a.out_dir, f"eval_{a.split}.md"), "w") as f:
         f.write(res["markdown"])
     print(res["markdown"])
