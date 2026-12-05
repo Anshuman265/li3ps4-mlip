@@ -1,0 +1,11 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+data/lips-25/
+data/lips-25-repo/
+runs/
+cache/
+*.pt
+.ipynb_checkpoints/
+*.egg-info/

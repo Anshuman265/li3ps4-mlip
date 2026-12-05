@@ -1,0 +1,27 @@
+# Local CPU smoke test: small subset, few epochs.
+run_name: schnet_smoke
+seed: 0
+data:
+  data_dir: data/lips-25-repo/data/lips-25
+  cache_dir: data/cache
+  max_train: 200
+  max_val: 50
+model:
+  name: schnet
+  cutoff: 6.0
+  hidden: 64
+  num_filters: 64
+  num_rbf: 50
+  num_interactions: 3
+train:
+  out_dir: runs
+  device: cpu
+  dtype: float32
+  batch_size: 8
+  max_epochs: 4
+  lr: 1.0e-3
+  energy_weight: 1.0
+  forces_weight: 10.0
+  grad_clip: 10.0
+  scheduler: {factor: 0.5, patience: 10, min_lr: 1.0e-6}
+  log_every: 10

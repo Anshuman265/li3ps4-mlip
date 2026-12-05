@@ -1,0 +1,7 @@
+torch>=2.3
+e3nn>=0.5
+ase>=3.23
+numpy
+pyyaml
+modal>=1.0
+pytest
