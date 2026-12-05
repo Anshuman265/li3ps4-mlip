@@ -47,7 +47,8 @@ def download_data():
     return commit
 
 
-@app.function(image=image, volumes={VOL_PATH: volume}, gpu="A10G", timeout=24 * 3600)
+# Hard caps: default 1 h on A100-40GB; the config may set modal.gpu / modal.timeout_hours (max 3 h).
+@app.function(image=image, volumes={VOL_PATH: volume}, gpu="A100-40GB", timeout=3600)
 def train_remote(cfg: dict):
     import torch
     from download_lips25 import download
@@ -70,7 +71,50 @@ def train(config: str):
 
     with open(config) as f:
         cfg = yaml.safe_load(f)
-    gpu = cfg.get("modal", {}).get("gpu", "A10G")
-    print(f"launching {cfg['run_name']} on {gpu}")
-    result = train_remote.with_options(gpu=gpu).remote(cfg)
+    mcfg = cfg.get("modal", {})
+    gpu = mcfg.get("gpu", "A100-40GB")
+    timeout_h = float(mcfg.get("timeout_hours", 1.0))
+    if timeout_h > 3.0:
+        raise ValueError("timeout_hours above the 3 h budget cap")
+    print(f"launching {cfg['run_name']} on {gpu}, hard timeout {timeout_h} h")
+    result = train_remote.with_options(gpu=gpu, timeout=int(timeout_h * 3600)).remote(cfg)
     print(result)
+
+
+@app.function(image=image, volumes={VOL_PATH: volume}, gpu="T4", timeout=1800)
+def evaluate_remote(run_name: str, split: str = "test"):
+    """Evaluate /vol/runs/<run_name>/best.pt; writes /vol/results/<run_name>/eval_<split>.{json,md} + pred npz."""
+    from mlip.evaluate import run_evaluation
+
+    volume.reload()
+    out_dir = f"{VOL_PATH}/results/{run_name}"
+    res = run_evaluation(
+        checkpoint=f"{VOL_PATH}/runs/{run_name}/best.pt",
+        data_dir=f"{REPO_DIR}/data/lips-25",
+        out_dir=out_dir,
+        split=split,
+        cache_dir=f"{VOL_PATH}/cache",
+    )
+    with open(f"{out_dir}/eval_{split}.md", "w") as f:
+        f.write(res["markdown"])
+    volume.commit()
+    return res
+
+
+@app.local_entrypoint()
+def evaluate(config: str, split: str = "test"):
+    """modal run modal_app.py::evaluate --config configs/<run>.yaml  (T4, 30 min cap)."""
+    import json
+    import os
+
+    import yaml
+
+    with open(config) as f:
+        run_name = yaml.safe_load(f)["run_name"]
+    res = evaluate_remote.remote(run_name, split)
+    os.makedirs(f"results/{run_name}", exist_ok=True)
+    with open(f"results/{run_name}/eval_{split}.md", "w") as f:
+        f.write(res["markdown"])
+    with open(f"results/{run_name}/eval_{split}.json", "w") as f:
+        json.dump({k: v for k, v in res.items() if k != "markdown"}, f, indent=2)
+    print(res["markdown"])

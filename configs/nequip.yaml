@@ -1,0 +1,36 @@
+# NequIP-style equivariant model (e3nn), l_max = 1, 2 layers, one seed.
+# modal run --detach modal_app.py::train --config configs/nequip.yaml
+# Budget: A100-40GB, 3 h hard timeout; best.pt kept by val loss. Rerunning resumes from last.pt.
+run_name: nequip
+seed: 0
+data:
+  data_dir: /vol/lips-25-repo/data/lips-25
+  cache_dir: /vol/cache
+  max_train: null
+  max_val: null
+model:
+  name: nequip
+  cutoff: 6.0
+  channels: 64
+  lmax: 1
+  num_layers: 2
+  num_basis: 8
+  radial_hidden: 64
+  avg_num_neighbors: 49.9   # mean edges/atom over the LiPS-25 train split at 6 A
+train:
+  out_dir: /vol/runs
+  dtype: float32
+  batch_size: 16
+  val_batch_size: 32
+  max_epochs: 1000     # effectively bounded by time_limit_hours
+  lr: 2.0e-3
+  weight_decay: 0.0
+  energy_weight: 1.0
+  forces_weight: 10.0
+  grad_clip: 10.0
+  scheduler: {factor: 0.5, patience: 8, min_lr: 1.0e-6}
+  log_every: 200
+  time_limit_hours: 2.8  # graceful stop inside the 3 h hard timeout
+modal:
+  gpu: A100-40GB
+  timeout_hours: 3.0

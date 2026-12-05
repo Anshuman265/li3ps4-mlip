@@ -1,7 +1,8 @@
 from .base import PotentialModel
+from .nequip import NequIP
 from .schnet import SchNet
 
-MODELS = {"schnet": SchNet}
+MODELS = {"schnet": SchNet, "nequip": NequIP}
 
 
 def build_model(cfg: dict) -> PotentialModel:

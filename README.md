@@ -13,7 +13,9 @@ python3 -m venv .venv && .venv/bin/pip install -r requirements.txt && .venv/bin/
 ## Modal
 ```
 modal run modal_app.py::download_data                                  # LiPS-25 -> Volume lips-mlip
-modal run --detach modal_app.py::train --config configs/schnet.yaml    # rerun to resume
+modal run --detach modal_app.py::train --config configs/schnet.yaml    # A100-40GB, 1 h cap
+modal run --detach modal_app.py::train --config configs/nequip.yaml    # A100-40GB, 3 h cap
+modal run modal_app.py::evaluate --config configs/schnet.yaml          # T4, 30 min cap -> results/<run>/eval_test.md
 modal volume get lips-mlip runs/schnet/metrics.jsonl .
 ```
 

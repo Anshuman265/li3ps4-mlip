@@ -9,3 +9,4 @@ cache/
 *.pt
 .ipynb_checkpoints/
 *.egg-info/
+results/**/*.npz

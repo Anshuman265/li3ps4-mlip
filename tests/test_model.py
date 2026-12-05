@@ -4,16 +4,26 @@ import torch
 
 from mlip.dataset import collate
 from mlip.graph import neighbor_list
-from mlip.models import SchNet
+from mlip.models import NequIP, SchNet
 
 CUTOFF = 6.0
+MODEL_NAMES = ["schnet", "nequip"]
 
 
-def make_model():
+def make_model(name="schnet"):
     torch.manual_seed(0)
-    m = SchNet(cutoff=CUTOFF, hidden=32, num_filters=32, num_rbf=20, num_interactions=3).double()
+    if name == "schnet":
+        m = SchNet(cutoff=CUTOFF, hidden=32, num_filters=32, num_rbf=20, num_interactions=3)
+    else:
+        m = NequIP(cutoff=CUTOFF, channels=16, lmax=1, num_layers=2, avg_num_neighbors=20.0)
+    m = m.double()
     m.set_normalization(torch.tensor([-1.9, -5.4, -4.1]), 0.5)
     return m.eval()
+
+
+@pytest.fixture(params=MODEL_NAMES)
+def model(request):
+    return make_model(request.param)
 
 
 def make_structure(seed=0, n=8):
@@ -53,11 +63,12 @@ def random_rotation(rng):
     return q
 
 
-@pytest.mark.parametrize("seed", [0, 1, 2])
-def test_rotation_invariance(seed):
-    model = make_model()
+@pytest.mark.parametrize("seed,improper", [(0, False), (1, False), (2, True)])
+def test_rotation_invariance(model, seed, improper):
     pos, species, cell = make_structure(seed)
     R = random_rotation(np.random.default_rng(100 + seed))
+    if improper:
+        R = -R  # rotation + inversion: E(3), not just SO(3)
     a = predict(model, pos, species, cell)
     b = predict(model, pos @ R.T, species, cell @ R.T)
     np.testing.assert_allclose(b["energy"], a["energy"], rtol=0, atol=1e-10)
@@ -65,8 +76,7 @@ def test_rotation_invariance(seed):
 
 
 @pytest.mark.parametrize("seed", [0, 1])
-def test_translation_invariance(seed):
-    model = make_model()
+def test_translation_invariance(model, seed):
     pos, species, cell = make_structure(seed)
     a = predict(model, pos, species, cell)
     t = np.array([1.3, -2.7, 0.45])
@@ -80,8 +90,7 @@ def test_translation_invariance(seed):
     np.testing.assert_allclose(c["forces"], a["forces"], rtol=0, atol=1e-10)
 
 
-def test_forces_match_finite_differences():
-    model = make_model()
+def test_forces_match_finite_differences(model):
     pos, species, cell = make_structure(3)
     F = predict(model, pos, species, cell)["forces"]
     h = 1e-5
@@ -98,8 +107,7 @@ def test_forces_match_finite_differences():
     np.testing.assert_allclose(F, F_fd, rtol=1e-6, atol=1e-7)
 
 
-def test_stress_matches_finite_differences():
-    model = make_model()
+def test_stress_matches_finite_differences(model):
     pos, species, cell = make_structure(4)
     stress = predict(model, pos, species, cell, stress=True)["stress"][0]
     vol = abs(np.linalg.det(cell))
@@ -113,3 +121,34 @@ def test_stress_matches_finite_differences():
             Em = predict(model, pos @ (np.eye(3) - eps), species, cell @ (np.eye(3) - eps))["energy"][0]
             s_fd[a, b] = (Ep - Em) / (2 * h) / vol
     np.testing.assert_allclose(stress, s_fd, rtol=1e-6, atol=1e-8)
+
+
+@pytest.mark.parametrize("improper", [False, True])
+def test_nequip_hidden_features_equivariant(improper):
+    """Hidden 0e/1o features transform with the Wigner D-matrices of O(3)."""
+    from e3nn import o3
+
+    model = make_model("nequip")
+    pos, species, cell = make_structure(5)
+    R = random_rotation(np.random.default_rng(7))
+    if improper:
+        R = -R
+
+    def feats(p, c):
+        b = batch_of(p, species, c)
+        from mlip.graph import edge_vectors
+
+        vec = edge_vectors(b.pos, b.cell, b.edge_index, b.shifts, b.batch)
+        return model.node_features(b.species, b.edge_index, vec).detach()
+
+    h = feats(pos, cell)
+    h_rot = feats(pos @ R.T, cell @ R.T)
+    irreps = model.layers[-1].irreps_out
+    prev = torch.get_default_dtype()
+    torch.set_default_dtype(torch.float64)  # e3nn builds D via Euler angles in the default dtype
+    try:
+        D = irreps.D_from_matrix(torch.tensor(R))
+    finally:
+        torch.set_default_dtype(prev)
+    assert any(ir.l == 1 for _, ir in irreps) and h[:, irreps.slices()[-1]].abs().max() > 1e-4
+    torch.testing.assert_close(h_rot, h @ D.T, rtol=0, atol=1e-10)

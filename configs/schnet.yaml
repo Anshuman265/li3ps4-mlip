@@ -1,6 +1,6 @@
 # Full SchNet run on LiPS-25 (all train / val frames) on a Modal GPU.
 # modal run --detach modal_app.py::train --config configs/schnet.yaml
-# Rerunning the same command resumes from /vol/runs/schnet/last.pt.
+# Budget: A100-40GB, 1 h hard timeout. Rerunning resumes from /vol/runs/schnet/last.pt.
 run_name: schnet
 seed: 0
 data:
@@ -20,14 +20,15 @@ train:
   dtype: float32
   batch_size: 16
   val_batch_size: 32
-  max_epochs: 800
+  max_epochs: 1000     # effectively bounded by time_limit_hours
   lr: 5.0e-4
   weight_decay: 0.0
   energy_weight: 1.0     # on (E_pred - E)/N  [eV/atom]^2
   forces_weight: 10.0    # on force components [eV/A]^2
   grad_clip: 10.0
-  scheduler: {factor: 0.5, patience: 15, min_lr: 1.0e-6}
+  scheduler: {factor: 0.5, patience: 8, min_lr: 1.0e-6}
   log_every: 200
-  time_limit_hours: 23   # graceful stop before Modal's 24 h timeout; rerun to resume
+  time_limit_hours: 0.85 # graceful stop inside the 1 h hard timeout; best.pt kept by val loss
 modal:
-  gpu: A10G
+  gpu: A100-40GB
+  timeout_hours: 1.0
