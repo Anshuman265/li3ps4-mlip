@@ -126,6 +126,19 @@ def comparison_table(data, ref) -> str:
     return "\n".join(lines) + "\n"
 
 
+def tasks_table(data) -> str:
+    lines = [
+        "| model | Task 1 RMSE(E_f) (meV/atom) | Task 2 E MAE (meV/atom) | Task 2 F RMSE (meV/Å) |",
+        "|---|---:|---:|---:|",
+    ]
+    for run, d in data.items():
+        tk = d["tasks"]
+        lines.append(f"| {d['name']} | {_f(tk and tk['task1']['rmse_Ef_meV_atom'], '{:.2f}')} "
+                     f"| {_f(tk and tk['task2']['energy_mae_meV_atom'], '{:.2f}')} "
+                     f"| {_f(tk and tk['task2']['force_rmse_meV_A'])} |")
+    return "\n".join(lines) + "\n"
+
+
 # ------------------------------------------------------------------ figures
 def _style(ax):
     for s in ("top", "right"):
@@ -236,6 +249,24 @@ def figures(data, ref, out_dir="results/figures"):
     plt.close(fig)
 
 
+def robustness_notes(data, ref) -> str:
+    from .dynamics import arrhenius
+
+    lines = ["Sensitivity of Ea to the low-temperature point (fit on 700 and 800 K only), and the Li MSD reached at",
+             "the maximum lag at 600 K (one Li-Li hop is about 12 Å²; below that, D(600 K) is poorly sampled):", "",
+             "| model | Ea, 3 points (eV) | Ea, 700-800 K only (eV) | Li MSD at max lag, 600 K (Å²) |",
+             "|---|---:|---:|---:|"]
+    for run, d in data.items():
+        md = d["md"]
+        if md is None or not md.get("arrhenius"):
+            lines.append(f"| {d['name']} | pending | pending | pending |")
+            continue
+        dd = [md["per_temperature"][t]["dynamics"] for t in TEMPS]
+        two = arrhenius([x["mean_T_K"] for x in dd[1:]], [x["D_cm2_s"] for x in dd[1:]])["Ea_eV"]
+        lines.append(f"| {d['name']} | {md['arrhenius']['Ea_eV']:.3f} | {two:.3f} | {dd[0]['msd_Li_final_A2']:.1f} |")
+    return "\n".join(lines) + "\n"
+
+
 def write_summary(root="results"):
     data, ref = collect(root)
     parts = [
@@ -245,6 +276,11 @@ def write_summary(root="results"):
         f"PBEsol reference: {ref['source']}, Nernst–Einstein, fit {ref['fit_range_K'][0]:.0f}–{ref['fit_range_K'][1]:.0f} K "
         f"({ref['n_points']} points); Green–Kubo gives {ref['Ea_GK_eV']:.3f} ± {ref['Ea_GK_stderr_eV']:.3f} eV.", "",
         "## Comparison", "", comparison_table(data, ref), "",
+        "## LiPS-25 tasks 1–2 (static)", "",
+        "Task 1: formation energies of 10 DFT-relaxed crystals (no MLIP relaxation). "
+        "Task 2: errors along the DFT-labelled Li7P3S11 melt-quench trajectory (35 snapshots).", "",
+        tasks_table(data), "",
+        "## Robustness of Ea", "", robustness_notes(data, ref), "",
         "## Per model", "",
     ]
     parts += [model_table(run, d, ref) for run, d in data.items()]
