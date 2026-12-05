@@ -38,10 +38,16 @@ def analyse_md_dir(md_dir: str, rdf_stride: int = 10) -> dict:
             entry["nve"] = summ["nve"]
         per_T[f"{int(T)}K"] = entry
         temps.append(T)
-    usable = [(T, per_T[f"{int(T)}K"]["dynamics"]["D_cm2_s"]) for T in temps
+    usable = [per_T[f"{int(T)}K"] | {"T_target": T} for T in temps
               if "dynamics" in per_T[f"{int(T)}K"] and per_T[f"{int(T)}K"]["md"]["status"] == "ok"]
-    arr = arrhenius([t for t, _ in usable], [d for _, d in usable]) if usable else None
-    out = {"md_dir": md_dir, "per_temperature": per_T, "arrhenius": arr}
+    arr = arr_target = None
+    if usable:
+        D = [u["dynamics"]["D_cm2_s"] for u in usable]
+        # Fit on the measured mean production temperature (primary), target T kept for reference.
+        arr = arrhenius([u["dynamics"]["mean_T_K"] for u in usable], D)
+        arr["T_used"] = "measured mean production temperature"
+        arr_target = arrhenius([u["T_target"] for u in usable], D)
+    out = {"md_dir": md_dir, "per_temperature": per_T, "arrhenius": arr, "arrhenius_target_T": arr_target}
     with open(os.path.join(md_dir, "analysis.json"), "w") as f:
         json.dump(out, f, indent=2, default=float)
     np.savez_compressed(os.path.join(md_dir, "curves.npz"), **curves)

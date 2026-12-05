@@ -272,3 +272,38 @@ def tasks(config: str):
     with open(f"results/{cfg['run_name']}/tasks12.json", "w") as f:
         json.dump(res, f, indent=2)
     print(MD_HEADER + markdown(cfg["run_name"], res))
+
+
+# ----------------------------------------------------------------------------- DFT reference (CPU)
+GIGLI_URL = ("https://archive.materialscloud.org/records/pkn2d-h8190/files/"
+             "MaterialsCloudArchive-ChemMat2024.zip?download=1")  # doi:10.24435/materialscloud:qy-gv
+REF_DIR = f"{VOL_PATH}/reference/gigli2024"
+
+
+@app.function(image=image, volumes={VOL_PATH: volume}, cpu=1.0, timeout=20 * 60)
+def fetch_reference():
+    """Download Gigli et al. (Chem. Mater. 2024) archive into the Volume, unzip, list files."""
+    import os
+    import urllib.request
+    import zipfile
+
+    volume.reload()
+    os.makedirs(REF_DIR, exist_ok=True)
+    zpath = f"{REF_DIR}/MaterialsCloudArchive-ChemMat2024.zip"
+    if not os.path.exists(zpath):
+        urllib.request.urlretrieve(GIGLI_URL, zpath + ".part")
+        os.replace(zpath + ".part", zpath)
+    with zipfile.ZipFile(zpath) as z:
+        z.extractall(f"{REF_DIR}/unzipped")
+        listing = [(i.filename, i.file_size) for i in z.infolist()]
+    volume.commit()
+    return {"zip_bytes": os.path.getsize(zpath), "files": listing}
+
+
+@app.local_entrypoint()
+def reference():
+    """modal run modal_app.py::reference  -> lists the archive contents."""
+    res = fetch_reference.remote()
+    print(f"zip: {res['zip_bytes'] / 2**20:.1f} MiB, {len(res['files'])} entries")
+    for name, size in res["files"]:
+        print(f"{size:>12d}  {name}")

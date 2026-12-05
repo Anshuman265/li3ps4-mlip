@@ -228,6 +228,13 @@
     }
   },
   "arrhenius": {
+    "Ea_eV": 0.15374910597455588,
+    "D0_cm2_s": 0.0005002929228466221,
+    "Ea_stderr_eV": 0.03700335832281745,
+    "n_points": 3,
+    "T_used": "measured mean production temperature"
+  },
+  "arrhenius_target_T": {
     "Ea_eV": 0.1552065993382851,
     "D0_cm2_s": 0.0005132692610567011,
     "Ea_stderr_eV": 0.035947929808681965,
