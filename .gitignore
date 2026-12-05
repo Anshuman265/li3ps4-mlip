@@ -11,4 +11,4 @@ cache/
 *.egg-info/
 results/**/*.npz
 .venv-mace/
-md/
+/md/
