@@ -1,0 +1,249 @@
+{
+  "md_dir": "/vol/md/al_rand_m0",
+  "per_temperature": {
+    "600K": {
+      "md": {
+        "temperature_K": 600.0,
+        "n_atoms": 128,
+        "dt_fs": 1.0,
+        "friction_per_ps": 1.0,
+        "equil_ps": 5.0,
+        "prod_ps": 50.0,
+        "nve_ps": 0.0,
+        "save_fs": 10.0,
+        "structure": "LiPS-25 train[3410] x (2, 2, 1)",
+        "device": "cuda",
+        "run_name": "al_rand_m0",
+        "model": "schnet",
+        "checkpoint": "/vol/runs/al_rand_m0/best.pt",
+        "checkpoint_epoch": 59,
+        "replica": 1,
+        "seed": 0,
+        "equil": {
+          "status": "ok",
+          "reason": null,
+          "steps_done": 5000,
+          "simulated_ps": 5.0,
+          "stop_time_ps": null,
+          "wall_s": 59.056230306625366,
+          "steps_per_s": 84.66507215309106
+        },
+        "prod": {
+          "status": "ok",
+          "reason": null,
+          "steps_done": 50000,
+          "simulated_ps": 50.0,
+          "stop_time_ps": null,
+          "wall_s": 591.8551123142242,
+          "steps_per_s": 84.48013535693562
+        },
+        "status": "ok",
+        "n_nl_rebuilds": 2817
+      },
+      "dynamics": {
+        "D_cm2_s": 1.580516316267726e-05,
+        "D_A2_ps": 0.1580516316267726,
+        "fit_window_ps": [
+          5.0,
+          20.0
+        ],
+        "intercept_A2": -0.5055305534315115,
+        "msd_Li_final_A2": 24.056985041702678,
+        "tau_C1_ps": 23.19551808888228,
+        "tau_C2_ps": 20.517685316029795,
+        "C2_at_max_lag": 0.7010089122686537,
+        "max_P_S_distance_A": 2.4575464368299986,
+        "mean_T_K": 597.5532690649136
+      },
+      "rdf_first_peak": {
+        "Li-S": [
+          2.4299999999999997,
+          4.464517468029808
+        ],
+        "P-S": [
+          2.0300000000000002,
+          18.566010618478764
+        ],
+        "Li-Li": [
+          3.51,
+          1.3023808635268856
+        ]
+      }
+    },
+    "700K": {
+      "md": {
+        "temperature_K": 700.0,
+        "n_atoms": 128,
+        "dt_fs": 1.0,
+        "friction_per_ps": 1.0,
+        "equil_ps": 5.0,
+        "prod_ps": 50.0,
+        "nve_ps": 10.0,
+        "save_fs": 10.0,
+        "structure": "LiPS-25 train[3410] x (2, 2, 1)",
+        "device": "cuda",
+        "run_name": "al_rand_m0",
+        "model": "schnet",
+        "checkpoint": "/vol/runs/al_rand_m0/best.pt",
+        "checkpoint_epoch": 59,
+        "replica": 1,
+        "seed": 0,
+        "equil": {
+          "status": "ok",
+          "reason": null,
+          "steps_done": 5000,
+          "simulated_ps": 5.0,
+          "stop_time_ps": null,
+          "wall_s": 56.85833168029785,
+          "steps_per_s": 87.93785980415188
+        },
+        "nve": {
+          "status": "ok",
+          "reason": null,
+          "steps_done": 10000,
+          "simulated_ps": 10.0,
+          "stop_time_ps": null,
+          "wall_s": 115.89951395988464,
+          "steps_per_s": 86.2816387949756,
+          "drift_meV_atom_per_ps": 0.000378833668798044,
+          "etot_std_meV_atom": 0.006038453309116367,
+          "etot_range_meV_atom": 0.040709645883652
+        },
+        "prod": {
+          "status": "ok",
+          "reason": null,
+          "steps_done": 50000,
+          "simulated_ps": 50.0,
+          "stop_time_ps": null,
+          "wall_s": 600.4838404655457,
+          "steps_per_s": 83.26618741519471
+        },
+        "status": "ok",
+        "n_nl_rebuilds": 3560
+      },
+      "dynamics": {
+        "D_cm2_s": 1.6247223672641083e-05,
+        "D_A2_ps": 0.16247223672641084,
+        "fit_window_ps": [
+          5.0,
+          20.0
+        ],
+        "intercept_A2": 2.349390822794809,
+        "msd_Li_final_A2": 26.26157337754809,
+        "tau_C1_ps": 23.430774504970444,
+        "tau_C2_ps": 21.012600004283662,
+        "C2_at_max_lag": 0.7957321055797633,
+        "max_P_S_distance_A": 2.5240079953736876,
+        "mean_T_K": 697.4930734487122
+      },
+      "rdf_first_peak": {
+        "Li-S": [
+          2.45,
+          4.235503581819708
+        ],
+        "P-S": [
+          2.05,
+          17.303973374640147
+        ],
+        "Li-Li": [
+          3.33,
+          1.28797451068343
+        ]
+      },
+      "nve": {
+        "status": "ok",
+        "reason": null,
+        "steps_done": 10000,
+        "simulated_ps": 10.0,
+        "stop_time_ps": null,
+        "wall_s": 115.89951395988464,
+        "steps_per_s": 86.2816387949756,
+        "drift_meV_atom_per_ps": 0.000378833668798044,
+        "etot_std_meV_atom": 0.006038453309116367,
+        "etot_range_meV_atom": 0.040709645883652
+      }
+    },
+    "800K": {
+      "md": {
+        "temperature_K": 800.0,
+        "n_atoms": 128,
+        "dt_fs": 1.0,
+        "friction_per_ps": 1.0,
+        "equil_ps": 5.0,
+        "prod_ps": 50.0,
+        "nve_ps": 0.0,
+        "save_fs": 10.0,
+        "structure": "LiPS-25 train[3410] x (2, 2, 1)",
+        "device": "cuda",
+        "run_name": "al_rand_m0",
+        "model": "schnet",
+        "checkpoint": "/vol/runs/al_rand_m0/best.pt",
+        "checkpoint_epoch": 59,
+        "replica": 1,
+        "seed": 0,
+        "equil": {
+          "status": "ok",
+          "reason": null,
+          "steps_done": 5000,
+          "simulated_ps": 5.0,
+          "stop_time_ps": null,
+          "wall_s": 61.08762335777283,
+          "steps_per_s": 81.8496403226628
+        },
+        "prod": {
+          "status": "ok",
+          "reason": null,
+          "steps_done": 50000,
+          "simulated_ps": 50.0,
+          "stop_time_ps": null,
+          "wall_s": 637.3909349441528,
+          "steps_per_s": 78.44479307566701
+        },
+        "status": "ok",
+        "n_nl_rebuilds": 3276
+      },
+      "dynamics": {
+        "D_cm2_s": 4.689959011954128e-05,
+        "D_A2_ps": 0.4689959011954128,
+        "fit_window_ps": [
+          5.0,
+          20.0
+        ],
+        "intercept_A2": 0.6704249795586481,
+        "msd_Li_final_A2": 75.55092644554725,
+        "tau_C1_ps": 20.2726106584861,
+        "tau_C2_ps": 15.039146650023854,
+        "C2_at_max_lag": 0.34663020722206883,
+        "max_P_S_distance_A": 2.566524047355789,
+        "mean_T_K": 797.5287276710968
+      },
+      "rdf_first_peak": {
+        "Li-S": [
+          2.4699999999999998,
+          3.7748568308594175
+        ],
+        "P-S": [
+          2.05,
+          16.55819383476204
+        ],
+        "Li-Li": [
+          3.63,
+          1.3421424301925282
+        ]
+      }
+    }
+  },
+  "arrhenius": {
+    "Ea_eV": 0.21182661431271727,
+    "D0_cm2_s": 0.0008168630054435017,
+    "Ea_stderr_eV": 0.13989229646694348,
+    "n_points": 3,
+    "T_used": "measured mean production temperature"
+  },
+  "arrhenius_target_T": {
+    "Ea_eV": 0.21332834425032954,
+    "D0_cm2_s": 0.000826946547733703,
+    "Ea_stderr_eV": 0.14088115023650538,
+    "n_points": 3
+  }
+}

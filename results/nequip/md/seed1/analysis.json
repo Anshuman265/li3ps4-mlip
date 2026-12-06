@@ -16,15 +16,17 @@
         "run_name": "nequip",
         "model": "nequip",
         "checkpoint": "/vol/runs/nequip/best.pt",
-        "checkpoint_epoch": 446,
+        "checkpoint_epoch": 544,
+        "replica": 1,
+        "seed": 0,
         "equil": {
           "status": "ok",
           "reason": null,
           "steps_done": 5000,
           "simulated_ps": 5.0,
           "stop_time_ps": null,
-          "wall_s": 106.96831798553467,
-          "steps_per_s": 46.74281220983722
+          "wall_s": 102.60374093055725,
+          "steps_per_s": 48.73116666753921
         },
         "prod": {
           "status": "ok",
@@ -32,39 +34,39 @@
           "steps_done": 50000,
           "simulated_ps": 50.0,
           "stop_time_ps": null,
-          "wall_s": 1026.7628486156464,
-          "steps_per_s": 48.69673661002977
+          "wall_s": 1029.5621848106384,
+          "steps_per_s": 48.56433223525612
         },
         "status": "ok",
-        "n_nl_rebuilds": 2816
+        "n_nl_rebuilds": 2844
       },
       "dynamics": {
-        "D_cm2_s": 4.0429574430716385e-07,
-        "D_A2_ps": 0.004042957443071638,
+        "D_cm2_s": 2.344379826656828e-06,
+        "D_A2_ps": 0.02344379826656828,
         "fit_window_ps": [
           5.0,
           20.0
         ],
-        "intercept_A2": 1.372686519948822,
-        "msd_Li_final_A2": 2.0995793311701965,
-        "tau_C1_ps": 24.415648429131558,
-        "tau_C2_ps": 23.29361986445542,
-        "C2_at_max_lag": 0.9268845875193725,
-        "max_P_S_distance_A": 2.481364420245933,
-        "mean_T_K": 593.9463997513484
+        "intercept_A2": 1.2488806974242224,
+        "msd_Li_final_A2": 4.799898539354093,
+        "tau_C1_ps": 24.360657222917123,
+        "tau_C2_ps": 23.137504520741928,
+        "C2_at_max_lag": 0.9238121474409223,
+        "max_P_S_distance_A": 2.608986688634148,
+        "mean_T_K": 612.2638754431578
       },
       "rdf_first_peak": {
         "Li-S": [
-          2.49,
-          4.2594185814327625
+          2.45,
+          4.347862844588398
         ],
         "P-S": [
           2.05,
-          18.578406765571092
+          18.05447303818837
         ],
         "Li-Li": [
-          4.550000000000001,
-          1.4981467925770053
+          4.61,
+          1.4394910503533325
         ]
       }
     },
@@ -83,15 +85,17 @@
         "run_name": "nequip",
         "model": "nequip",
         "checkpoint": "/vol/runs/nequip/best.pt",
-        "checkpoint_epoch": 446,
+        "checkpoint_epoch": 544,
+        "replica": 1,
+        "seed": 0,
         "equil": {
           "status": "ok",
           "reason": null,
           "steps_done": 5000,
           "simulated_ps": 5.0,
           "stop_time_ps": null,
-          "wall_s": 105.5074474811554,
-          "steps_per_s": 47.39001956134941
+          "wall_s": 105.4752471446991,
+          "steps_per_s": 47.40448716977751
         },
         "nve": {
           "status": "ok",
@@ -99,11 +103,11 @@
           "steps_done": 10000,
           "simulated_ps": 10.0,
           "stop_time_ps": null,
-          "wall_s": 226.8432593345642,
-          "steps_per_s": 44.083302405963515,
-          "drift_meV_atom_per_ps": -8.930605627794585e-05,
-          "etot_std_meV_atom": 0.006159859628066784,
-          "etot_range_meV_atom": 0.04128744923903582
+          "wall_s": 209.6797797679901,
+          "steps_per_s": 47.691770809111695,
+          "drift_meV_atom_per_ps": 0.0001346130311454611,
+          "etot_std_meV_atom": 0.006393758730550102,
+          "etot_range_meV_atom": 0.04900982985311941
         },
         "prod": {
           "status": "ok",
@@ -111,39 +115,39 @@
           "steps_done": 50000,
           "simulated_ps": 50.0,
           "stop_time_ps": null,
-          "wall_s": 1059.779220342636,
-          "steps_per_s": 47.17963802294081
+          "wall_s": 1046.402099609375,
+          "steps_per_s": 47.78277874123642
         },
         "status": "ok",
-        "n_nl_rebuilds": 3658
+        "n_nl_rebuilds": 3637
       },
       "dynamics": {
-        "D_cm2_s": 9.918354748009807e-06,
-        "D_A2_ps": 0.09918354748009807,
+        "D_cm2_s": 1.3288499164916617e-05,
+        "D_A2_ps": 0.13288499164916617,
         "fit_window_ps": [
           5.0,
           20.0
         ],
-        "intercept_A2": 1.6829634567385707,
-        "msd_Li_final_A2": 16.255321818659997,
-        "tau_C1_ps": 24.113222107515426,
-        "tau_C2_ps": 22.44691566724726,
-        "C2_at_max_lag": 0.8927722353033664,
-        "max_P_S_distance_A": 2.562619894940971,
-        "mean_T_K": 705.8965306700362
+        "intercept_A2": 2.6476070924503454,
+        "msd_Li_final_A2": 22.494338742604523,
+        "tau_C1_ps": 23.582655712259147,
+        "tau_C2_ps": 21.246261262184753,
+        "C2_at_max_lag": 0.8184802655754821,
+        "max_P_S_distance_A": 2.605418358342184,
+        "mean_T_K": 701.7155302269819
       },
       "rdf_first_peak": {
         "Li-S": [
           2.45,
-          3.9964647580863204
+          3.972230407293074
         ],
         "P-S": [
-          2.05,
-          17.072687314804533
+          2.0300000000000002,
+          16.876441075547458
         ],
         "Li-Li": [
-          4.61,
-          1.4038149032840568
+          4.71,
+          1.3074812134210054
         ]
       },
       "nve": {
@@ -152,11 +156,11 @@
         "steps_done": 10000,
         "simulated_ps": 10.0,
         "stop_time_ps": null,
-        "wall_s": 226.8432593345642,
-        "steps_per_s": 44.083302405963515,
-        "drift_meV_atom_per_ps": -8.930605627794585e-05,
-        "etot_std_meV_atom": 0.006159859628066784,
-        "etot_range_meV_atom": 0.04128744923903582
+        "wall_s": 209.6797797679901,
+        "steps_per_s": 47.691770809111695,
+        "drift_meV_atom_per_ps": 0.0001346130311454611,
+        "etot_std_meV_atom": 0.006393758730550102,
+        "etot_range_meV_atom": 0.04900982985311941
       }
     },
     "800K": {
@@ -174,15 +178,17 @@
         "run_name": "nequip",
         "model": "nequip",
         "checkpoint": "/vol/runs/nequip/best.pt",
-        "checkpoint_epoch": 446,
+        "checkpoint_epoch": 544,
+        "replica": 1,
+        "seed": 0,
         "equil": {
           "status": "ok",
           "reason": null,
           "steps_done": 5000,
           "simulated_ps": 5.0,
           "stop_time_ps": null,
-          "wall_s": 108.179114818573,
-          "steps_per_s": 46.21964238092992
+          "wall_s": 113.07438135147095,
+          "steps_per_s": 44.21868101544963
         },
         "prod": {
           "status": "ok",
@@ -190,54 +196,54 @@
           "steps_done": 50000,
           "simulated_ps": 50.0,
           "stop_time_ps": null,
-          "wall_s": 1057.9365904331207,
-          "steps_per_s": 47.26181176844439
+          "wall_s": 1101.1896243095398,
+          "steps_per_s": 45.40544053105354
         },
         "status": "ok",
-        "n_nl_rebuilds": 3261
+        "n_nl_rebuilds": 3321
       },
       "dynamics": {
-        "D_cm2_s": 3.542719567844854e-05,
-        "D_A2_ps": 0.35427195678448536,
+        "D_cm2_s": 5.263279302895917e-05,
+        "D_A2_ps": 0.5263279302895917,
         "fit_window_ps": [
           5.0,
           20.0
         ],
-        "intercept_A2": 2.3738370835854363,
-        "msd_Li_final_A2": 55.113149323224775,
-        "tau_C1_ps": 18.71700930316684,
-        "tau_C2_ps": 13.60776160736042,
-        "C2_at_max_lag": 0.33851938931090775,
-        "max_P_S_distance_A": 2.589859529839323,
-        "mean_T_K": 784.7000336410306
+        "intercept_A2": -2.055497997056204,
+        "msd_Li_final_A2": 79.28163719176123,
+        "tau_C1_ps": 16.827465224209952,
+        "tau_C2_ps": 11.403437471764894,
+        "C2_at_max_lag": 0.2557271803667765,
+        "max_P_S_distance_A": 2.68062068759004,
+        "mean_T_K": 805.0099680070292
       },
       "rdf_first_peak": {
         "Li-S": [
           2.45,
-          3.702347864368281
+          3.7122619169655184
         ],
         "P-S": [
-          2.05,
-          16.28442666189539
+          2.0300000000000002,
+          15.76450214558412
         ],
         "Li-Li": [
-          4.390000000000001,
-          1.2845450446032987
+          3.67,
+          1.3431551431739996
         ]
       }
     }
   },
   "arrhenius": {
-    "Ea_eV": 0.9534917086231925,
-    "D0_cm2_s": 53.06516337247378,
-    "Ea_stderr_eV": 0.06644139240494248,
+    "Ea_eV": 0.6863467098068867,
+    "D0_cm2_s": 1.0720339564975985,
+    "Ea_stderr_eV": 0.019919019582511646,
     "n_points": 3,
     "T_used": "measured mean production temperature"
   },
   "arrhenius_target_T": {
-    "Ea_eV": 0.9377041758884183,
-    "D0_cm2_s": 36.51161812403108,
-    "Ea_stderr_eV": 0.15274183746411973,
+    "Ea_eV": 0.6426288399224026,
+    "D0_cm2_s": 0.5788564057112527,
+    "Ea_stderr_eV": 0.010203793492964979,
     "n_points": 3
   }
 }

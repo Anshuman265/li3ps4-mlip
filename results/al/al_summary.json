@@ -1,0 +1,180 @@
+{
+  "settings": {
+    "rounds": 3,
+    "n_per_round": 50,
+    "members": 3,
+    "explore_ps": 20.0,
+    "explore_T": 700.0,
+    "lr": 0.0001,
+    "epochs": 20,
+    "extra_repeat": 10,
+    "min_sep_ps": 0.1,
+    "init_from": "/vol/runs/schnet/best.pt"
+  },
+  "rounds": {
+    "0": {
+      "n_added": 0,
+      "heldout": {
+        "members": [
+          "al_r0_m0",
+          "al_r0_m1",
+          "al_r0_m2"
+        ],
+        "n_frames": 150,
+        "sigma_mean_meV_A": 25.517302574191806,
+        "sigma_max_mean_meV_A": 69.17861862099073,
+        "ens_mean_f_mae_meV_A": 139.1106019646671,
+        "member_f_mae_meV_A": [
+          139.46219765195875,
+          140.8289565443917,
+          138.80039034851495
+        ]
+      }
+    },
+    "1": {
+      "n_added": 50,
+      "explore": {
+        "round": 1,
+        "n_frames": 2000,
+        "md_status": "ok",
+        "sigma_max_median": 0.07091657015339187,
+        "sigma_max_max": 0.10520946189573314
+      },
+      "picked_sigma_max_meV_A": [
+        86.74982092890596,
+        105.20946189573314
+      ],
+      "pool_sigma_max_median_meV_A": 70.91657015339187,
+      "heldout": {
+        "members": [
+          "al_r1_m0",
+          "al_r1_m1",
+          "al_r1_m2"
+        ],
+        "n_frames": 150,
+        "sigma_mean_meV_A": 32.00166664293551,
+        "sigma_max_mean_meV_A": 78.83299021082675,
+        "ens_mean_f_mae_meV_A": 136.1111560839711,
+        "member_f_mae_meV_A": [
+          138.99933924784185,
+          136.67395425438735,
+          135.41852518174522
+        ]
+      }
+    },
+    "2": {
+      "n_added": 100,
+      "explore": {
+        "round": 2,
+        "n_frames": 2000,
+        "md_status": "ok",
+        "sigma_max_median": 0.07593123865262147,
+        "sigma_max_max": 0.13776993247083003
+      },
+      "picked_sigma_max_meV_A": [
+        95.74069320234783,
+        137.76993247083
+      ],
+      "pool_sigma_max_median_meV_A": 75.93123865262147,
+      "heldout": {
+        "members": [
+          "al_r2_m0",
+          "al_r2_m1",
+          "al_r2_m2"
+        ],
+        "n_frames": 150,
+        "sigma_mean_meV_A": 27.11059137807327,
+        "sigma_max_mean_meV_A": 60.82834021480628,
+        "ens_mean_f_mae_meV_A": 132.6415229625141,
+        "member_f_mae_meV_A": [
+          134.34720865917438,
+          133.54817990913025,
+          132.16078336098488
+        ]
+      }
+    },
+    "3": {
+      "n_added": 150,
+      "explore": {
+        "round": 3,
+        "n_frames": 2000,
+        "md_status": "ok",
+        "sigma_max_median": 0.056241428966062906,
+        "sigma_max_max": 0.10621000704205989
+      },
+      "picked_sigma_max_meV_A": [
+        66.44705594547392,
+        106.21000704205989
+      ],
+      "pool_sigma_max_median_meV_A": 56.241428966062905,
+      "heldout": {
+        "members": [
+          "al_r3_m0",
+          "al_r3_m1",
+          "al_r3_m2"
+        ],
+        "n_frames": 150,
+        "sigma_mean_meV_A": 33.09499052721104,
+        "sigma_max_mean_meV_A": 87.07879068818136,
+        "ens_mean_f_mae_meV_A": 129.29144582838023,
+        "member_f_mae_meV_A": [
+          130.87442610311234,
+          132.0318371940669,
+          128.27862424747818
+        ]
+      }
+    }
+  },
+  "random": {
+    "n_added": 150,
+    "heldout": {
+      "members": [
+        "al_rand_m0"
+      ],
+      "n_frames": 150,
+      "sigma_mean_meV_A": 0.0,
+      "sigma_max_mean_meV_A": 0.0,
+      "ens_mean_f_mae_meV_A": 128.7812057483047,
+      "member_f_mae_meV_A": [
+        128.7812057483047
+      ]
+    }
+  },
+  "md": {
+    "al_r0_m0": {
+      "Ea_eV": 0.18376448798798478,
+      "D0_cm2_s": 0.0007898088500969527,
+      "Ea_stderr_eV": 0.023629501856338907,
+      "n_points": 3,
+      "T_used": "measured mean production temperature"
+    },
+    "al_r1_m0": {
+      "Ea_eV": 0.18090363094320464,
+      "D0_cm2_s": 0.0005629788614159448,
+      "Ea_stderr_eV": 0.02968751958382151,
+      "n_points": 3,
+      "T_used": "measured mean production temperature"
+    },
+    "al_r2_m0": {
+      "Ea_eV": 0.3296423631508749,
+      "D0_cm2_s": 0.005528233971030163,
+      "Ea_stderr_eV": 0.004903311365097626,
+      "n_points": 3,
+      "T_used": "measured mean production temperature"
+    },
+    "al_r3_m0": {
+      "Ea_eV": 0.4157581535347531,
+      "D0_cm2_s": 0.01697088819490289,
+      "Ea_stderr_eV": 0.11849005241048291,
+      "n_points": 3,
+      "T_used": "measured mean production temperature"
+    },
+    "al_rand_m0": {
+      "Ea_eV": 0.21182661431271727,
+      "D0_cm2_s": 0.0008168630054435017,
+      "Ea_stderr_eV": 0.13989229646694348,
+      "n_points": 3,
+      "T_used": "measured mean production temperature"
+    }
+  }
+}

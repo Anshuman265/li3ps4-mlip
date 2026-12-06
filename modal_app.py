@@ -347,13 +347,14 @@ def al_explore_remote(member_runs: list[str], round_: int):
     out = f"{AL_DIR}/explore_r{round_}"
     pool = f"{out}/pool.npz"
     if os.path.exists(pool):
-        d = np.load(pool)
-        return {"round": round_, "n_frames": int(len(d["time_ps"])), "cached": True}
+        with np.load(pool) as d:
+            return {"round": round_, "n_frames": int(len(d["time_ps"])), "cached": True}
     members = [load_model(_al_ckpt(r), "cuda", torch.float32)[0] for r in member_runs]
     s = run_md(EnsembleModel(members), 6.0, beta_li3ps4_supercell(TRAIN_XYZ), AL_EXPLORE_T, out, equil_ps=0.0,
                prod_ps=AL_EXPLORE_PS, nve_ps=0.0, device="cuda", seed=100 + round_,
                meta={"members": member_runs, "round": round_})
-    traj = dict(np.load(f"{out}/traj.npz"))
+    with np.load(f"{out}/traj.npz") as f:
+        traj = {k: f[k] for k in f.files}
     atoms = frames_to_atoms(traj["positions"], traj["numbers"], traj["cell"])
     sig = force_sigma(member_forces(members, 6.0, atoms, "cuda"))  # [frames, N]
     np.savez_compressed(pool, positions=traj["positions"], numbers=traj["numbers"], cell=traj["cell"],
@@ -435,6 +436,10 @@ def al_run_remote(schnet_cfg: dict, mace_cfg: dict):
 
     from mlip.al import select_random, select_spaced
 
+    def npz(path):  # read fully and close, so volume.reload() sees no open files
+        with np.load(path) as f:
+            return {k: f[k] for k in f.files}
+
     def log(*a):
         print(*a, flush=True)
 
@@ -455,7 +460,7 @@ def al_run_remote(schnet_cfg: dict, mace_cfg: dict):
     if not os.path.exists(heldout):
         pos, num, cell = [], None, None
         for T in (600, 700, 800):
-            tr = np.load(f"{MD_ROOT}/mace_ref/{T}K/traj.npz")
+            tr = npz(f"{MD_ROOT}/mace_ref/{T}K/traj.npz")
             idx = np.linspace(0, len(tr["time_ps"]) - 1, 50).astype(int)
             pos.append(tr["positions"][idx]); num, cell = tr["numbers"], tr["cell"]
         al_label_remote_mace.remote(mace_cfg, np.concatenate(pos), num, cell, heldout)
@@ -474,7 +479,7 @@ def al_run_remote(schnet_cfg: dict, mace_cfg: dict):
     for k in range(1, AL_ROUNDS + 1):
         ex = al_explore_remote.remote(_al_members(k - 1), k)
         volume.reload()
-        pool = np.load(f"{AL_DIR}/explore_r{k}/pool.npz")
+        pool = npz(f"{AL_DIR}/explore_r{k}/pool.npz")
         pick = select_spaced(pool["sigma_max"], pool["time_ps"], AL_N_PER_ROUND, 0.1)
         path = f"{AL_DIR}/al/round{k}.extxyz"
         if not os.path.exists(path):
@@ -503,7 +508,7 @@ def al_run_remote(schnet_cfg: dict, mace_cfg: dict):
     if not os.path.exists(rpath):
         P, T, R = [], [], []
         for k in range(1, AL_ROUNDS + 1):
-            pool = np.load(f"{AL_DIR}/explore_r{k}/pool.npz")
+            pool = npz(f"{AL_DIR}/explore_r{k}/pool.npz")
             P.append(pool["positions"]); T.append(pool["time_ps"] + 1000.0 * k); R.append(np.full(len(pool["time_ps"]), k))
             num, cell = pool["numbers"], pool["cell"]
         P, T, R = np.concatenate(P), np.concatenate(T), np.concatenate(R)

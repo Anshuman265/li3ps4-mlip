@@ -250,6 +250,11 @@ def al_rows(al: dict, mace_agg: dict | None):
                      al["random"]))
     out = []
     for br, n, md, ho, raw in rows:
+        run = "al_rand_m0" if br == "random" else f"al_r{raw.get('round', len(out))}_m0"
+        path = os.path.join("results", "al", "md", run, "analysis.json")
+        if md and os.path.exists(path):
+            pt = json.load(open(path))["per_temperature"]
+            md = {**md, "D_cm2_s": [pt[T]["dynamics"]["D_cm2_s"] for T in TEMPS]}
         ea = md["Ea_eV"] if md else None
         out.append({"branch": br, "n_added": n, "Ea": ea, "Ea_err": None if ea is None or ea_m is None else ea - ea_m,
                     "Ea_se": md["Ea_stderr_eV"] if md else None, "heldout": ho, "D": md.get("D_cm2_s") if md else None,
@@ -427,11 +432,12 @@ def figures(data, ref, extra, out_dir="results/figures"):
                 continue
             s = np.array(n["path_A"])
             ax.plot(s / s[-1], n["energy_rel_eV"], marker=MARKERS[run], ms=7, lw=2, color=COLORS[run], mec="white",
-                    mew=1.2, label=f"{d['name']}: E_max − E_i = {n['barrier_forward_eV']:.2f} eV")
+                    mew=1.2, label=f"{d['name']}: E_max − E_i = {n['barrier_forward_eV']:.2f}, "
+                                   f"span = {neb_profile_stats(n)['span']:.2f} eV")
         ax.set_xlabel("normalised reaction coordinate")
         ax.set_ylabel("E − E(initial) (eV)")
         ax.set_title("Li vacancy hop (3.19 Å), β-Li3PS4, CI-NEB", loc="left")
-        ax.legend(frameon=False, fontsize=9)
+        ax.legend(frameon=False, fontsize=9, loc="lower left")
         fig.tight_layout()
         fig.savefig(f"{out_dir}/f_neb_profiles.png", dpi=200)
         plt.close(fig)

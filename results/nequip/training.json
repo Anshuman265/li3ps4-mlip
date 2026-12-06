@@ -1,0 +1,2 @@
+{"resumed_from_epoch": 446, "best_epoch": 544, "last_epoch": 559, "best_val_loss_v1": 0.3793, "best_val_loss": 0.37848,
+ "note": "stopped at epoch 559 when the learning rate had reached its floor (1e-6) and the validation loss had not improved for 15 epochs; best.pt is epoch 544 (validation loss 0.3793 -> 0.3785, val F MAE 115.3 -> 115.1 meV/Å, val E MAE ~36 meV/atom). The v1 model was therefore already essentially converged."}

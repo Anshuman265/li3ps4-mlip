@@ -1,0 +1,65 @@
+{
+  "checkpoint": "runs/nequip/best.pt",
+  "checkpoint_epoch": 544,
+  "run_name": "nequip",
+  "model": "nequip",
+  "cutoff": 6.0,
+  "removed_Li_index": 9,
+  "hopping_Li_index": 65,
+  "hop_distance_A": 3.1938840582733197,
+  "site_A": [
+    0.00376,
+    8.00093,
+    6.52704
+  ],
+  "site_B": [
+    9.888824751,
+    7.74385,
+    4.34698
+  ],
+  "n_atoms": 127,
+  "n_images_interior": 7,
+  "fmax": 0.05,
+  "endpoint_fmax": 0.01,
+  "endpoint_relax": {
+    "initial": {
+      "converged": true,
+      "steps": 172,
+      "energy_eV": -581.3812255859375
+    },
+    "final": {
+      "converged": true,
+      "steps": 178,
+      "energy_eV": -581.4632568359375
+    }
+  },
+  "neb_converged": true,
+  "neb_steps": 19,
+  "path_A": [
+    0.0,
+    0.3115317063937141,
+    0.5919404165024146,
+    0.8328675155022652,
+    1.1385538445539283,
+    1.4109921079435033,
+    1.686655355918242,
+    1.9660617149522641,
+    2.2542413076496244
+  ],
+  "energy_rel_eV": [
+    0.0,
+    0.009521484375,
+    0.03387451171875,
+    0.03936767578125,
+    0.017333984375,
+    -0.0126953125,
+    -0.0467529296875,
+    -0.07318115234375,
+    -0.08203125
+  ],
+  "barrier_forward_eV": 0.03936767578125,
+  "barrier_reverse_eV": 0.12139892578125,
+  "delta_E_eV": -0.08203125,
+  "climbing_image": 3,
+  "wall_s": 23.565706968307495
+}
