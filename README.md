@@ -28,11 +28,13 @@ Two v1 conclusions did not survive in their v1 form:
 
 The MD seed-to-seed spread in Ea is 0.03–0.15 eV, as large as most of the v1 differences.
 
-Why might the force error not track Ea? The clearest clue is the Li force error by coordination: every model
-is least accurate for under-coordinated Li (Li–S CN ≤ 2, i.e. Li caught between sites), and NequIP's advantage
-over SchNet is smallest there. The CN ≤ 2 bin holds only 30 Li atoms, so this is suggestive, not measured
-precisely. The single-hop NEB does **not** explain the Ea ranking: SchNet has the highest NEB barrier
-(0.128 eV) but the lowest Ea, so this hop is not the rate-limiting mechanism in the MD.
+Why the force error does not track Ea remains open: neither analysis in this project explains it.
+- **Coordination:** every model is least accurate for under-coordinated Li (Li–S CN ≤ 2), and NequIP's
+  advantage over SchNet is smallest there. But that bin holds only 30 Li atoms, and 29 of them are in test
+  frames that are not Li3PS4. It measures under-coordinated Li across Li–P–S compositions, not Li3PS4
+  hopping, so it does not explain the Ea differences.
+- **NEB:** the single-hop NEB does **not** explain the Ea ranking either: SchNet has the highest NEB barrier
+  (0.128 eV) but the lowest Ea, so this hop is not the rate-limiting mechanism in the MD.
 
 Active learning with MACE as the oracle (Step 3): over three rounds of 50 uncertainty-selected MACE-labelled
 frames, the student's held-out force error fell from 139.5 to 130.9 meV/Å, and its Ea moved from −0.14 to
@@ -65,6 +67,8 @@ The per-seed D(T), temperatures and NVE drift are in [results/summary.md](result
 ### Li force error vs. Li–S coordination (Step 2)
 
 Li force MAE (meV/Å) on the test-split AIMD + iter frames. CN is the number of S atoms within 3.0 Å.
+The frames span several Li–P–S compositions: 29 of the 30 Li in the CN ≤ 2 bin are in non-Li3PS4 frames, so
+that bin measures under-coordinated Li across compositions, not Li3PS4 hopping.
 
 | Li–S CN | n Li | SchNet | NequIP | MACE |
 |---|---:|---:|---:|---:|
@@ -199,8 +203,8 @@ not measured for these models.
   FT-480 energies on any other composition (overall energy MAE, Tasks 1–2) are therefore not meaningful.
   Their forces are unaffected.
 - **CN ≤ 2 column:** 29 of the bin's 30 Li atoms are in test frames that are not Li3PS4. This column measures
-  under-coordinated Li across Li–P–S compositions, not Li3PS4 hopping. That also applies to the v2 reading of
-  this bin.
+  under-coordinated Li across Li–P–S compositions, not Li3PS4 hopping (the v2 coordination table is read the
+  same way).
 - **No MD for the v3 models:** whether 100 or 480 frames are enough to reproduce Li transport (D, Ea) is
   still open. The static Li3PS4 force MAE did not predict Ea in v2.
 

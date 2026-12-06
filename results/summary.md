@@ -54,7 +54,7 @@ Per-atom Li force errors on the test-split AIMD and iter frames, binned by the n
 | all | 6596 | 89.7 | 81.4 | 46.2 |
 
 
-All three models are least accurate for under-coordinated Li (CN <= 2, Li between sites), and NequIP's advantage over SchNet is smallest there. The CN <= 2 bin holds only 30 Li atoms, so this is the leading clue to why force MAE does not track Ea, not a precise measurement.
+All three models are least accurate for under-coordinated Li (CN <= 2), and NequIP's advantage over SchNet is smallest there. The CN <= 2 bin holds only 30 Li atoms, and 29 of them are in test frames that are not Li3PS4, so it measures under-coordinated Li across Li–P–S compositions, not Li3PS4 hopping. It does not explain why force MAE does not track Ea; that cause stays open.
 
 ## Li vacancy-hop NEB
 

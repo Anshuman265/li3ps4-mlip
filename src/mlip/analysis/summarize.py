@@ -418,7 +418,7 @@ def figures(data, ref, extra, out_dir="results/figures"):
         ax.set_xlabel("Li–S coordination number (S within 3.0 Å), test AIMD + iter frames")
         ax.set_ylabel("Li force MAE (meV/Å)")
         ax.set_ylim(bottom=0)
-        ax.set_title("Li force error vs. coordination (low CN ≈ mid-hop)", loc="left")
+        ax.set_title("Li force error vs. coordination (all Li–P–S compositions)", loc="left")
         ax.legend(frameon=False, fontsize=9)
         fig.tight_layout()
         fig.savefig(f"{out_dir}/e_li_force_error_vs_cn.png", dpi=200)
@@ -609,9 +609,10 @@ def write_summary(root="results"):
         "Per-atom Li force errors on the test-split AIMD and iter frames, binned by the number of S atoms within 3.0 Å "
         "(periodic). Force MAE over Cartesian components, as in the test-set tables.", "",
         cn_table(data, extra.get("cn")), "",
-        "All three models are least accurate for under-coordinated Li (CN <= 2, Li between sites), and NequIP's "
-        "advantage over SchNet is smallest there. The CN <= 2 bin holds only 30 Li atoms, so this is the leading "
-        "clue to why force MAE does not track Ea, not a precise measurement.", "",
+        "All three models are least accurate for under-coordinated Li (CN <= 2), and NequIP's advantage over SchNet "
+        "is smallest there. The CN <= 2 bin holds only 30 Li atoms, and 29 of them are in test frames that are not "
+        "Li3PS4, so it measures under-coordinated Li across Li–P–S compositions, not Li3PS4 hopping. It does not "
+        "explain why force MAE does not track Ea; that cause stays open.", "",
         "## Li vacancy-hop NEB", "",
         "128-atom β-Li3PS4 cell, one Li removed (neutral vacancy, no charge compensation), the nearest Li (3.19 Å) hops "
         "into it; endpoints relaxed with each model (BFGS, fmax 0.01 eV/Å), climbing-image NEB with 7 interior images "
