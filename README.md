@@ -140,6 +140,70 @@ Figure notes:
   a band spanning the seed range.
 - In (g), the grey band is MACE's seed std around its mean Ea, and the error bars are single-seed fit errors.
 
+## v3: fine-tuning a foundation model (MACE-MP-0), static only
+
+**Question:** how many Li3PS4 frames does a pretrained foundation model need to match the from-scratch models?
+v3 answers this for Li3PS4 force accuracy only. MD was dropped from v3 for budget, so Li transport (D, Ea) is
+not measured for these models.
+
+**Headline:**
+- **100 Li3PS4 frames** bring MACE-MP-0 medium's Li3PS4 test-frame force MAE from 203 (zero-shot) to
+  110 meV/Å. That is already better than SchNet (162) and NequIP (139), which were trained on all 10,018 LiPS-25
+  frames.
+- **480 frames** bring it to 77 meV/Å, on par with the from-scratch MACE (74).
+- **The cost is everything outside Li3PS4.** Naive fine-tuning on one composition, with no replay of MP data,
+  wrecks the other compositions:
+  - overall force MAE rises from 465 to 3,012 (FT-100) and 6,146 meV/Å (FT-480);
+  - Task 1 formation-energy RMSE rises from 25 to 328–359 meV/atom.
+- **NEB:** for the single Li hop, the zero-shot and both fine-tuned models all give a nearly barrierless
+  downhill hop, with the same sign of ΔE as the from-scratch MACE. FT-480's profile is the closest to MACE's.
+
+| model | Li3PS4 fine-tuning frames | Li3PS4 F MAE (meV/Å) | overall F MAE (meV/Å) | Task 1 RMSE(E_f) (meV/atom) | Task 2 E MAE (meV/atom) | Task 2 F RMSE (meV/Å) | Li F MAE, CN ≤ 2 (meV/Å) | NEB E_max − E_i / span (eV) |
+|---|---:|---:|---:|---:|---:|---:|---:|---|
+| MACE-MP-0 zero-shot | 0 | 203.4 | 465.3 | 24.6 | 143.9 | 278.5 | 99.7 | 0.010 / 0.106 |
+| MACE-MP-0 FT-100 | 100 | 110.5 | 3011.8 | 327.7 | 359.6 | 239.8 | 87.2 | 0.006 / 0.125 |
+| MACE-MP-0 FT-480 | 480 | 77.4 | 6145.9 | 358.8 | 454.6 | 211.9 | 92.3 | 0.020 / 0.152 |
+| SchNet (v2) | – (full train) | 162.0 | 133.1 | 33.5 | 28.9 | 303.9 | 124.7 | 0.128 / 0.128 |
+| NequIP (v2) | – (full train) | 139.1 | 120.9 | 23.6 | 18.9 | 235.2 | 118.1 | 0.039 / 0.121 |
+| MACE from scratch (v2) | – (full train) | 74.0 | 70.9 | 13.3 | 3.3 | 146.6 | 61.7 | 0.027 / 0.138 |
+
+![MACE-MP-0 fine-tuning](results/figures/h_foundation_finetune.png)
+
+**Setup:**
+- **Model:** MACE-MP-0 medium, through mace-torch 0.3.17 in its own environment (`.venv-mp` locally,
+  `mp_image` on Modal).
+- **Fine-tuning:** mace-torch's documented naive fine-tuning (no MP replay), float64 on an A100:
+  - lr 0.01, batch 4, EMA 0.99, amsgrad, energy and force weights 1:1;
+  - E0s refit on each fine-tuning set;
+  - validation on the 57 Li3PS4 val frames, keeping the best checkpoint (patience 30);
+  - FT-100 trained on 100 Li3PS4 train frames drawn with seed 2026, FT-480 on all 480.
+- **Training actually run:** mace-torch 0.3.17 logs the patience stop but keeps training on a single GPU, so
+  the fine-tunes ran their full 400 and 200 epochs. The kept checkpoints are the best ones (epochs 144 and
+  165), the same ones early stopping would have kept.
+- **Inference** runs in float32. Its forces match float64 to ~1e-5 eV/Å, and to ~1e-5 relative on
+  extreme-force frames.
+- **Neighbour lists:** the wrapper passes our Verlet neighbour list straight to MACE and reproduces
+  mace-torch's own calculator to 3e-15 eV/Å in float64.
+- **Per-variant files:** full per-group errors are in `results/mp_*/eval_test.md`, and the fine-tune logs
+  are summarised in `results/mp_*/finetune.json`.
+
+**Limits:**
+- **Fine-tuning method:** naive fine-tuning only, one foundation model (MACE-MP-0 medium), one training seed
+  per variant. Multi-head fine-tuning with MP replay is designed to prevent the forgetting seen here, and was
+  not tried.
+- **PBE → PBEsol:** MACE-MP-0 is trained on PBE and LiPS-25 is PBEsol. The zero-shot model keeps its PBE E0s,
+  so its absolute energies (energy MAE, Task 2 energies) are not comparable. Task 1 formation energies cancel
+  most of the offset.
+- **E0 caveat:** all Li3PS4 frames have nearly the same composition, so the E0 refit is not determined by
+  them. It gives Li E0 = +2.25 eV (FT-100) and +4.48 eV (FT-480), against −3.48 eV in MACE-MP-0. FT-100 and
+  FT-480 energies on any other composition (overall energy MAE, Tasks 1–2) are therefore not meaningful.
+  Their forces are unaffected.
+- **CN ≤ 2 column:** 29 of the bin's 30 Li atoms are in test frames that are not Li3PS4. This column measures
+  under-coordinated Li across Li–P–S compositions, not Li3PS4 hopping. That also applies to the v2 reading of
+  this bin.
+- **No MD for the v3 models:** whether 100 or 480 frames are enough to reproduce Li transport (D, Ea) is
+  still open. The static Li3PS4 force MAE did not predict Ea in v2.
+
 ## What is in the repo
 
 ```
@@ -150,6 +214,8 @@ src/mlip/
   train.py                    energy-per-atom + force MSE, ReduceLROnPlateau, best.pt by validation loss
   evaluate.py                 test-set E/F MAE/RMSE overall, per label group, Li3PS4 subset
   calculator.py, md.py        ASE calculator (Verlet skin) and the MD protocol with stability stop
+  finetune_data.py            v3: MACE-MP-0 fine-tuning sets (100 / 480 Li3PS4 frames) + fine-tune log summary
+  models/mace_mp.py           v3: mace-torch models (MACE-MP-0 and fine-tunes) behind the same interface
   al.py                       active learning: ensemble model, force-sigma selection, MACE labelling
   analysis/                   RDFs, MSD -> D(T) -> Ea, PS4 C1/C2, tasks 1-2, PBEsol reference,
                               coordination.py (Li force error vs CN), neb.py (vacancy-hop CI-NEB), summary + figures
@@ -188,6 +254,17 @@ modal volume get --force lips-mlip al/al_summary.json results/al/
 .venv/bin/python -m mlip.analysis.neb --config configs/schnet.yaml --runs-dir runs     # likewise nequip
 .venv-mace/bin/python -m mlip.analysis.neb --config configs/mace_ref.yaml --model-path models_local/model_mace_cutoff_6_1.pt
 .venv/bin/python -m mlip.analysis.summarize
+```
+v3 (MACE-MP-0, mace-torch in `.venv-mp`: `pip install mace-torch==0.3.17 pyyaml && pip install -e .`):
+```
+.venv/bin/python -m mlip.finetune_data                                   # data/ft/*.extxyz; upload to the Volume's ft/
+modal volume put lips-mlip <mace-mp-0-medium.model> models/mace-mp-0-medium.model
+modal run --detach modal_app.py::finetune --run-name mp_ft100           # A100, max 400 epochs
+modal run --detach modal_app.py::finetune --run-name mp_ft480           # A100, max 200 epochs
+modal run modal_app.py::evaluate --config configs/mp_<variant>.yaml      # zeroshot | ft100 | ft480 (T4)
+modal run modal_app.py::tasks --config configs/mp_<variant>.yaml
+.venv-mp/bin/python -m mlip.analysis.neb --config configs/mp_ft480.yaml --model-path <local copy of mp_ft480.model>
+.venv/bin/python -m mlip.analysis.coordination --runs schnet,nequip,mace_ref,mp_zeroshot,mp_ft100,mp_ft480
 ```
 The AL student MD analyses go in `results/al/md/al_r{0..3}_m0/` and `results/al/md/al_rand_m0/`
 (`modal volume get lips-mlip md/<name>/analysis.json ...`).

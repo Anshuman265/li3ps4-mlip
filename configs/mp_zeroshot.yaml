@@ -1,0 +1,11 @@
+# v3: MACE-MP-0 medium, as published (PBE; no E0 refit, no fine-tuning).
+# modal run modal_app.py::evaluate --config configs/mp_zeroshot.yaml   (runs in the mace-torch image)
+run_name: mp_zeroshot
+model:
+  name: macemp
+  path: /vol/models/mace-mp-0-medium.model
+  cutoff: 6.0
+train:
+  dtype: float32
+modal:
+  image: mp

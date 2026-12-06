@@ -1,4 +1,4 @@
-# Results summary (v2)
+# Results summary (v2 + v3)
 
 β-Li3PS4, 128-atom cell; NVT Langevin 1 fs, 5 ps equilibration + 50 ps production at 600/700/800 K; 10 ps NVE at 700 K; 3 MD seeds per model and temperature (seed = initial velocities + Langevin noise). Ea is fitted per seed on the measured mean production temperature and reported as mean ± std (ddof = 1) across seeds. PBEsol reference: Gigli et al., Chem. Mater. 2024, 36, 1482; Materials Cloud Archive doi:10.24435/materialscloud:qy-gv, Fig. 8 data (NEcond_beta_PBEsol.txt), Nernst–Einstein, fit 600–800 K (9 points); Green–Kubo gives 0.266 ± 0.012 eV.
 
@@ -83,6 +83,28 @@ Target: MACE Ea = 0.327 ± 0.123 eV (3 seeds, Step 1). Student MD: member 0, one
 
 
 Held-out force error (member 0 vs MACE) fell 139.5 -> 130.9 meV/Å over three rounds; Ea moved from -0.14 to +0.09 eV relative to MACE, overshooting the target. Each point is a single MD seed with a fit error of up to ±0.12 eV, so no step is significant. The held-out ensemble std did not shrink (25.5 -> 33.1 meV/Å), so the uncertainty signal was weak. Labels come from MACE, not DFT.
+
+## v3: MACE-MP-0 fine-tuning (static, no MD)
+
+MACE-MP-0 medium (PBE, mace-torch 0.3.17) used zero-shot and naively fine-tuned (no MP replay) on 100 or all 480 Li3PS4 train frames, with E0s refit on each fine-tuning set, early stopping on the Li3PS4 val loss (patience 30), best checkpoint kept. Inference in float32. The v2 models (trained on the full LiPS-25 train split) are listed for comparison. NEB: the same single Li hop as v2, relaxed and run with each model.
+
+| model | fine-tuning frames | Li3PS4 F MAE (meV/Å) | overall F MAE (meV/Å) | overall E MAE (meV/atom) | Task 1 RMSE(E_f) (meV/atom) | Task 2 E MAE (meV/atom) | Task 2 F RMSE (meV/Å) | Li F MAE, CN ≤ 2 (meV/Å) | NEB E_max − E_i (eV) | NEB energy span (eV) |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| MACE-MP-0 zero-shot | 0 | 203.4 | 465.3 | 266.4 | 24.64 | 143.90 | 278.5 | 99.7 | 0.010 | 0.106 |
+| MACE-MP-0 FT-100 | 100 | 110.5 | 3011.8 | 2632.5 | 327.65 | 359.64 | 239.8 | 87.2 | 0.006 | 0.125 |
+| MACE-MP-0 FT-480 | 480 | 77.4 | 6145.9 | 3381.0 | 358.75 | 454.64 | 211.9 | 92.3 | 0.020 | 0.152 |
+| SchNet | – | 162.0 | 133.1 | 28.7 | 33.50 | 28.94 | 303.9 | 124.7 | 0.128 | 0.128 |
+| NequIP (l=1) | – | 139.1 | 120.9 | 37.9 | 23.65 | 18.87 | 235.2 | 118.1 | 0.039 | 0.121 |
+| MACE (published, ref.) | – | 74.0 | 70.9 | 5.8 | 13.28 | 3.27 | 146.6 | 61.7 | 0.027 | 0.138 |
+
+
+Reading the v3 table:
+
+- Li3PS4 test frames (55 frames): fine-tuning lowers the force MAE from 203 (zero-shot) to 110 (FT-100) and 77 meV/Å (FT-480), below SchNet and NequIP and close to the from-scratch MACE (74).
+- Everything outside Li3PS4 degrades after fine-tuning (overall E and F MAE, task 1, the RHS and dimer frames, non-Li3PS4 AIMD frames): naive fine-tuning on a single composition, with no MP replay, forgets the rest of LiPS-25. The E0s refit on Li3PS4-only data are not determined by it (all frames have nearly the same composition): the fits give Li E0 = +2.25 eV (FT-100) and +4.48 eV (FT-480) against -3.48 eV in MACE-MP-0, so FT-100/FT-480 energies on other compositions (overall E MAE, task 1, task 2 energies) are not meaningful.
+- Zero-shot energies carry the PBE→PBEsol offset and MACE-MP-0's own E0s (no refit), so its energy columns are not comparable either; task 1 (formation energies) cancels most of that offset.
+- The CN ≤ 2 bin has 30 Li atoms, and 29 of them are in test frames that are not Li3PS4 (other Li–P–S compositions in the AIMD and iter groups); only one is in a Li3PS4 frame. This column therefore measures under-coordinated Li across compositions, not Li3PS4 hopping specifically. The same holds for this bin in the v2 coordination table.
+- NEB: zero-shot and both fine-tunes give a nearly barrierless downhill hop with the same sign of ΔE as the from-scratch MACE; FT-480's profile (intermediate minimum −0.13 eV, span 0.15 eV) is closest to MACE's (−0.11 eV, 0.14 eV). No MD was run for the v3 models, so their Li transport (D, Ea) is not measured.
 
 ## Per model
 

@@ -1,0 +1,11 @@
+# v3: MACE-MP-0 medium, naive fine-tune (modal_app.py::finetune, run mp_ft100; E0s refit on the fine-tuning set).
+# modal run modal_app.py::evaluate --config configs/mp_ft100.yaml   (runs in the mace-torch image)
+run_name: mp_ft100
+model:
+  name: macemp
+  path: /vol/runs/mp_ft100/mp_ft100.model
+  cutoff: 6.0
+train:
+  dtype: float32
+modal:
+  image: mp

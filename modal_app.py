@@ -45,6 +45,16 @@ mace_image = (
 )
 
 
+# mace-torch (MACE-MP-0 and its fine-tunes, v3) pins its own e3nn too: a third image.
+mp_image = (
+    modal.Image.debian_slim(python_version="3.12")
+    .apt_install("git")
+    .pip_install("torch==2.15.0", "mace-torch==0.3.17", "ase==3.30.0", "numpy", "scipy", "pyyaml")
+    .add_local_file("data/download_lips25.py", "/root/download_lips25.py")
+    .add_local_dir("src/mlip", "/root/mlip")
+)
+
+
 @app.function(image=image, volumes={VOL_PATH: volume}, timeout=3600)
 def download_data():
     """Sparse-checkout LiPS-25 data/ + benchmarking/ straight into the Volume."""
@@ -128,8 +138,17 @@ def evaluate_remote_mace(cfg: dict, split: str = "test"):
     return _evaluate(cfg, split)
 
 
-def _pick(cfg, fn, fn_mace):
-    return fn_mace if cfg.get("modal", {}).get("image") == "mace" else fn
+@app.function(image=mp_image, volumes={VOL_PATH: volume}, gpu="T4", timeout=1800)
+def evaluate_remote_mp(cfg: dict, split: str = "test"):
+    """mace-torch models (MACE-MP-0 and fine-tunes)."""
+    return _evaluate(cfg, split)
+
+
+def _pick(cfg, fn, fn_mace, fn_mp=None):
+    img = cfg.get("modal", {}).get("image")
+    if img == "mp":
+        return fn_mp
+    return fn_mace if img == "mace" else fn
 
 
 @app.local_entrypoint()
@@ -143,7 +162,7 @@ def evaluate(config: str, split: str = "test"):
     with open(config) as f:
         cfg = yaml.safe_load(f)
     run_name = cfg["run_name"]
-    res = _pick(cfg, evaluate_remote, evaluate_remote_mace).remote(cfg, split)
+    res = _pick(cfg, evaluate_remote, evaluate_remote_mace, evaluate_remote_mp).remote(cfg, split)
     os.makedirs(f"results/{run_name}", exist_ok=True)
     with open(f"results/{run_name}/eval_{split}.md", "w") as f:
         f.write(res["markdown"])
@@ -184,6 +203,11 @@ def md_remote_mace(cfg: dict, temperature: float, equil_ps: float, prod_ps: floa
     return _md(cfg, temperature, equil_ps, prod_ps, nve_ps, replica)
 
 
+@app.function(image=mp_image, volumes={VOL_PATH: volume}, gpu="T4", timeout=MD_TIMEOUT_S)
+def md_remote_mp(cfg: dict, temperature: float, equil_ps: float, prod_ps: float, nve_ps: float, replica: int = 1):
+    return _md(cfg, temperature, equil_ps, prod_ps, nve_ps, replica)
+
+
 @app.function(image=image, volumes={VOL_PATH: volume}, cpu=2.0, timeout=3600)
 def analyse_md_remote(run_name: str, replicas: list[int] | None = None):
     """Analyse each replica directory of a run (writes analysis.json + curves.npz in each)."""
@@ -210,7 +234,7 @@ def md(config: str, temps: str = "600,700,800", equil_ps: float = 5.0, prod_ps: 
 
     with open(config) as f:
         cfg = yaml.safe_load(f)
-    fn = _pick(cfg, md_remote, md_remote_mace)
+    fn = _pick(cfg, md_remote, md_remote_mace, md_remote_mp)
     reps = [int(r) for r in seeds.split(",")]
     args = [(cfg, float(T), equil_ps, prod_ps, nve_ps, r) for r in reps for T in temps.split(",")]
     for s in fn.starmap(args):
@@ -233,6 +257,11 @@ def tasks_remote(cfg: dict):
 
 @app.function(image=mace_image, volumes={VOL_PATH: volume}, gpu="T4", timeout=1800)
 def tasks_remote_mace(cfg: dict):
+    return _tasks(cfg)
+
+
+@app.function(image=mp_image, volumes={VOL_PATH: volume}, gpu="T4", timeout=1800)
+def tasks_remote_mp(cfg: dict):
     return _tasks(cfg)
 
 
@@ -272,7 +301,7 @@ def tasks(config: str):
 
     with open(config) as f:
         cfg = yaml.safe_load(f)
-    res = _pick(cfg, tasks_remote, tasks_remote_mace).remote(cfg)
+    res = _pick(cfg, tasks_remote, tasks_remote_mace, tasks_remote_mp).remote(cfg)
     os.makedirs(f"results/{cfg['run_name']}", exist_ok=True)
     with open(f"results/{cfg['run_name']}/tasks12.json", "w") as f:
         json.dump(res, f, indent=2)
@@ -547,3 +576,59 @@ def al(schnet_config: str = "configs/schnet.yaml", mace_config: str = "configs/m
     with open(mace_config) as f:
         m = yaml.safe_load(f)
     print(json.dumps(al_run_remote.remote(s, m), indent=1, default=str)[:4000])
+
+
+# ----------------------------------------------------------------------------- v3: MACE-MP-0 fine-tuning (A100)
+FT_DIR = f"{VOL_PATH}/ft"  # fine-tuning extxyz sets (mlip.finetune_data) + the foundation model file
+MP_MODEL = f"{VOL_PATH}/models/mace-mp-0-medium.model"
+# Naive fine-tuning as documented by mace-torch (no MP replay), identical for every variant except epochs.
+FT_ARGS = [
+    "--multiheads_finetuning=False", "--E0s=estimated", "--energy_key=REF_energy", "--forces_key=REF_forces",
+    "--energy_weight=1.0", "--forces_weight=1.0", "--lr=0.01", "--scaling=rms_forces_scaling",
+    "--batch_size=4", "--valid_batch_size=8", "--ema", "--ema_decay=0.99", "--amsgrad",
+    "--default_dtype=float64", "--device=cuda", "--seed=3", "--eval_interval=1", "--error_table=PerAtomMAE",
+    "--patience=30",  # early stop: 30 epochs without a new best Li3PS4 validation loss
+]
+# Inference (evaluate, tasks, MD) runs the fine-tuned float64 models in float32 (configs: train.dtype float32).
+FT_VARIANTS = {  # run_name: (train set, val set, max epochs). FT-full dropped for budget (v3 scope).
+    "mp_ft100": ("ft100_train", "li3ps4_val", 400),
+    "mp_ft480": ("ft480_train", "li3ps4_val", 200),
+}
+
+
+@app.function(image=mp_image, volumes={VOL_PATH: volume}, gpu="A100-40GB", timeout=3 * 3600)
+def finetune_mp_remote(run_name: str, epochs: int | None = None, extra: list[str] | None = None):
+    """mace_run_train in /vol/runs/<run_name>; the final <run_name>.model is the best-validation checkpoint."""
+    import os
+    import subprocess
+    import time
+
+    volume.reload()
+    tr, va, max_epochs = FT_VARIANTS[run_name]
+    epochs = epochs or max_epochs
+    work = f"{VOL_PATH}/runs/{run_name}"
+    os.makedirs(work, exist_ok=True)
+    cmd = ["mace_run_train", f"--name={run_name}", f"--foundation_model={MP_MODEL}",
+           f"--train_file={FT_DIR}/{tr}.extxyz", f"--valid_file={FT_DIR}/{va}.extxyz",
+           f"--max_num_epochs={epochs}", *FT_ARGS, *(extra or [])]
+    t0 = time.time()
+    with open(f"{work}/train_stdout.log", "w") as log:
+        p = subprocess.Popen(cmd, cwd=work, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+        for line in p.stdout:
+            print(line, end="", flush=True)
+            log.write(line)
+        p.wait()
+    volume.commit()
+    if p.returncode:
+        raise RuntimeError(f"mace_run_train exited {p.returncode}")
+    return {"run_name": run_name, "epochs": epochs, "wall_s": time.time() - t0, "cmd": cmd,
+            "files": sorted(os.listdir(work))}
+
+
+@app.local_entrypoint()
+def finetune(run_name: str, epochs: int = 0, extra: str = ""):
+    """modal run --detach modal_app.py::finetune --run-name mp_ft480   (epochs: FT_VARIANTS max unless given)"""
+    import json
+
+    res = finetune_mp_remote.remote(run_name, epochs or None, extra.split() if extra else None)
+    print(json.dumps(res, indent=1))

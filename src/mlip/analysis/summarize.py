@@ -202,6 +202,7 @@ def tasks_table(data) -> str:
 def cn_table(data, cn) -> str:
     if not cn:
         return "pending\n"
+    cn = {**cn, "models": {r: v for r, v in cn["models"].items() if r in data}}
     bins = [r["bin"] for r in next(iter(cn["models"].values()))]
     lines = ["| Li–S CN (S within 3.0 Å) | n Li atoms | " + " | ".join(f"{data[r]['name']} F MAE (meV/Å)" for r in cn["models"]) + " |",
              "|---|---:|" + "---:|" * len(cn["models"])]
@@ -408,6 +409,8 @@ def figures(data, ref, extra, out_dir="results/figures"):
         bins = [r for r in first if r["bin"] != "all"]
         x = np.arange(len(bins))
         for run, rows in cn["models"].items():
+            if run not in data:
+                continue
             rows = [r for r in rows if r["bin"] != "all"]
             ax.plot(x, [r["f_mae_meV_A"] for r in rows], marker=MARKERS[run], ms=8, lw=2, color=COLORS[run],
                     mec="white", mew=1.5, label=data[run]["name"])
@@ -491,12 +494,100 @@ def figures(data, ref, extra, out_dir="results/figures"):
 AL_COLORS = {"uncertainty": "#257de0", "random": "#f47230"}
 
 
+# ----------------------------------------------------------------------------- v3: MACE-MP-0 fine-tuning
+V3_RUNS = [("mp_zeroshot", "MACE-MP-0 zero-shot", 0), ("mp_ft100", "MACE-MP-0 FT-100", 100),
+           ("mp_ft480", "MACE-MP-0 FT-480", 480)]
+MP_COLOR = TEXT  # one series (frames added), drawn in ink; the v2 models keep their colours as reference lines
+
+
+def _li3ps4(ev, key):
+    return ev and ev["metrics"].get("Li3PS4", {}).get(key)
+
+
+def _overall(ev, key):
+    return ev and ev["metrics"].get("overall", {}).get(key)
+
+
+def _cn_low(cn, run):
+    rows = cn and cn["models"].get(run)
+    return rows and next(r for r in rows if r["bin"] == "<=2")["f_mae_meV_A"]
+
+
+def v3_rows(root, data, cn):
+    rows = []
+    for run, name, n in V3_RUNS:
+        rows.append({"run": run, "name": name, "frames": n, "eval": _load(f"{root}/{run}/eval_test.json"),
+                     "tasks": _load(f"{root}/{run}/tasks12.json"), "neb": _load(f"{root}/neb/{run}/neb.json"),
+                     "train": _load(f"{root}/{run}/finetune.json")})
+    for run, d in data.items():
+        rows.append({"run": run, "name": d["name"], "frames": None, "eval": d["eval"], "tasks": d["tasks"],
+                     "neb": d["neb"], "train": None})
+    for r in rows:
+        r["cn_low"] = _cn_low(cn, r["run"])
+    return rows
+
+
+def v3_table(rows) -> str:
+    lines = ["| model | fine-tuning frames | Li3PS4 F MAE (meV/Å) | overall F MAE (meV/Å) | overall E MAE (meV/atom) "
+             "| Task 1 RMSE(E_f) (meV/atom) | Task 2 E MAE (meV/atom) | Task 2 F RMSE (meV/Å) | Li F MAE, CN ≤ 2 (meV/Å) "
+             "| NEB E_max − E_i (eV) | NEB energy span (eV) |",
+             "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|"]
+    for r in rows:
+        ev, tk, nb = r["eval"], r["tasks"], r["neb"]
+        st = neb_profile_stats(nb) if nb else None
+        fr = "–" if r["frames"] is None else str(r["frames"])
+        lines.append(
+            f"| {r['name']} | {fr} | {_f(_li3ps4(ev, 'f_mae_meV_A'))} | {_f(_overall(ev, 'f_mae_meV_A'))} "
+            f"| {_f(_overall(ev, 'e_mae_meV_atom'))} | {_f(tk and tk['task1']['rmse_Ef_meV_atom'], '{:.2f}')} "
+            f"| {_f(tk and tk['task2']['energy_mae_meV_atom'], '{:.2f}')} | {_f(tk and tk['task2']['force_rmse_meV_A'])} "
+            f"| {_f(r['cn_low'])} | {_f(st and st['forward'], '{:.3f}')} | {_f(st and st['span'], '{:.3f}')} |")
+    return "\n".join(lines) + "\n"
+
+
+def v3_figure(rows, out_dir):
+    import matplotlib
+
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
+    mp = [r for r in rows if r["frames"] is not None]
+    ref = [r for r in rows if r["frames"] is None]
+    panels = [("Li3PS4 test-frame force MAE", lambda r: _li3ps4(r["eval"], "f_mae_meV_A")),
+              ("Li force MAE, Li–S CN ≤ 2 (30 Li; 29 in non-Li3PS4 frames)", lambda r: r["cn_low"])]
+    if not any(g(r) is not None for r in mp for _, g in panels):
+        return
+    fig, axes = plt.subplots(1, 2, figsize=(11, 4.4))
+    for ax, (title, get) in zip(axes, panels):
+        _style(ax)
+        xs = [r["frames"] for r in mp if get(r) is not None]
+        ys = [get(r) for r in mp if get(r) is not None]
+        ax.plot(xs, ys, color=MP_COLOR, lw=2, marker="o", ms=8, mec="white", mew=1.5,
+                label="MACE-MP-0 (0 = zero-shot)")
+        for x, y in zip(xs, ys):
+            ax.annotate(f"{y:.0f}", (x, y), textcoords="offset points", xytext=(6, 6), fontsize=9, color=TEXT2)
+        for r in ref:
+            y = get(r)
+            if y is None:
+                continue
+            ax.axhline(y, color=COLORS[r["run"]], lw=1.5, ls="--", label=f"{r['name']}, full LiPS-25 train")
+        ax.set_xticks([0, 100, 480])
+        ax.set_xlim(-25, 520)
+        ax.set_xlabel("Li3PS4 fine-tuning frames")
+        ax.set_ylabel("force MAE (meV/Å)")
+        ax.set_ylim(bottom=0)
+        ax.set_title(title, loc="left")
+    axes[0].legend(frameon=False, fontsize=8.5, loc="lower left")
+    fig.tight_layout()
+    fig.savefig(f"{out_dir}/h_foundation_finetune.png", dpi=200)
+    plt.close(fig)
+
+
 def write_summary(root="results"):
     data, ref, extra = collect(root)
     tr = extra["train"]
     nq = tr.get("nequip")
     parts = [
-        "# Results summary (v2)", "",
+        "# Results summary (v2 + v3)", "",
         "β-Li3PS4, 128-atom cell; NVT Langevin 1 fs, 5 ps equilibration + 50 ps production at 600/700/800 K; "
         "10 ps NVE at 700 K; 3 MD seeds per model and temperature (seed = initial velocities + Langevin noise). "
         "Ea is fitted per seed on the measured mean production temperature and reported as mean ± std (ddof = 1) "
@@ -538,12 +629,36 @@ def write_summary(root="results"):
         "+0.09 eV relative to MACE, overshooting the target. Each point is a single MD seed with a fit error of up to "
         "±0.12 eV, so no step is significant. The held-out ensemble std did not shrink (25.5 -> 33.1 meV/Å), so the "
         "uncertainty signal was weak. Labels come from MACE, not DFT.", "",
+        "## v3: MACE-MP-0 fine-tuning (static, no MD)", "",
+        "MACE-MP-0 medium (PBE, mace-torch 0.3.17) used zero-shot and naively fine-tuned (no MP replay) on 100 or all 480 "
+        "Li3PS4 train frames, with E0s refit on each fine-tuning set, early stopping on the Li3PS4 val loss (patience 30), "
+        "best checkpoint kept. Inference in float32. The v2 models (trained on the full LiPS-25 train split) are listed "
+        "for comparison. NEB: the same single Li hop as v2, relaxed and run with each model.", "",
+        v3_table(v3_rows(root, data, extra.get("cn"))), "",
+        "Reading the v3 table:", "",
+        "- Li3PS4 test frames (55 frames): fine-tuning lowers the force MAE from 203 (zero-shot) to 110 (FT-100) and "
+        "77 meV/Å (FT-480), below SchNet and NequIP and close to the from-scratch MACE (74).",
+        "- Everything outside Li3PS4 degrades after fine-tuning (overall E and F MAE, task 1, the RHS and dimer frames, "
+        "non-Li3PS4 AIMD frames): naive fine-tuning on a single composition, with no MP replay, forgets the rest of "
+        "LiPS-25. The E0s refit on Li3PS4-only data are not determined by it (all frames have nearly the same "
+        "composition): the fits give Li E0 = +2.25 eV (FT-100) and +4.48 eV (FT-480) against -3.48 eV in MACE-MP-0, "
+        "so FT-100/FT-480 energies on other compositions (overall E MAE, task 1, task 2 energies) are not meaningful.",
+        "- Zero-shot energies carry the PBE→PBEsol offset and MACE-MP-0's own E0s (no refit), so its energy columns "
+        "are not comparable either; task 1 (formation energies) cancels most of that offset.",
+        "- The CN ≤ 2 bin has 30 Li atoms, and 29 of them are in test frames that are not Li3PS4 (other Li–P–S "
+        "compositions in the AIMD and iter groups); only one is in a Li3PS4 frame. This column therefore measures "
+        "under-coordinated Li across compositions, not Li3PS4 hopping specifically. The same holds for this bin in the "
+        "v2 coordination table.",
+        "- NEB: zero-shot and both fine-tunes give a nearly barrierless downhill hop with the same sign of ΔE as the "
+        "from-scratch MACE; FT-480's profile (intermediate minimum −0.13 eV, span 0.15 eV) is closest to MACE's "
+        "(−0.11 eV, 0.14 eV). No MD was run for the v3 models, so their Li transport (D, Ea) is not measured.", "",
         "## Per model", "",
     ]
     parts += [model_table(run, d, ref) for run, d in data.items()]
     with open(f"{root}/summary.md", "w") as f:
         f.write("\n".join(parts))
     figures(data, ref, extra, f"{root}/figures")
+    v3_figure(v3_rows(root, data, extra.get("cn")), f"{root}/figures")
     return data, ref, extra
 
 

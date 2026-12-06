@@ -13,3 +13,6 @@ results/**/*.npz
 .venv-mace/
 /md/
 models_local/
+.venv-mp/
+data/ft/
+runs_local/

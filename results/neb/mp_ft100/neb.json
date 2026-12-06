@@ -1,0 +1,65 @@
+{
+  "checkpoint": "runs_local/mp_ft100/mp_ft100.model",
+  "checkpoint_epoch": null,
+  "run_name": "mp_ft100",
+  "model": "macemp",
+  "cutoff": 6.0,
+  "removed_Li_index": 9,
+  "hopping_Li_index": 65,
+  "hop_distance_A": 3.1938840582733197,
+  "site_A": [
+    0.00376,
+    8.00093,
+    6.52704
+  ],
+  "site_B": [
+    9.888824751,
+    7.74385,
+    4.34698
+  ],
+  "n_atoms": 127,
+  "n_images_interior": 7,
+  "fmax": 0.05,
+  "endpoint_fmax": 0.01,
+  "endpoint_relax": {
+    "initial": {
+      "converged": true,
+      "steps": 121,
+      "energy_eV": -592.0769653320312
+    },
+    "final": {
+      "converged": true,
+      "steps": 202,
+      "energy_eV": -592.1954956054688
+    }
+  },
+  "neb_converged": true,
+  "neb_steps": 58,
+  "path_A": [
+    0.0,
+    0.448703808390136,
+    0.9073510805973329,
+    1.334311703503108,
+    1.6979397537897682,
+    2.0732653121074316,
+    2.4750268575718373,
+    2.9367455321381266,
+    3.407367388813388
+  ],
+  "energy_rel_eV": [
+    0.0,
+    0.0028076171875,
+    -0.00262451171875,
+    -0.0054931640625,
+    0.00628662109375,
+    -0.01397705078125,
+    -0.0771484375,
+    -0.111328125,
+    -0.1185302734375
+  ],
+  "barrier_forward_eV": 0.00628662109375,
+  "barrier_reverse_eV": 0.12481689453125,
+  "delta_E_eV": -0.1185302734375,
+  "climbing_image": 4,
+  "wall_s": 266.81728315353394
+}

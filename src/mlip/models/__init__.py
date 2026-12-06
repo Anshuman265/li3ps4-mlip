@@ -20,8 +20,14 @@ def _graphpes(**kw):
     return GraphPESModel(**kw)
 
 
-MODELS = {"schnet": _schnet, "nequip": _nequip, "graphpes": _graphpes}
-PRETRAINED = {"graphpes"}  # loaded from a published file, not from our checkpoints
+def _macemp(**kw):
+    from .mace_mp import MACEMPModel  # needs mace-torch (separate env)
+
+    return MACEMPModel(**kw)
+
+
+MODELS = {"schnet": _schnet, "nequip": _nequip, "graphpes": _graphpes, "macemp": _macemp}
+PRETRAINED = {"graphpes", "macemp"}  # loaded from a published file, not from our checkpoints
 
 
 def build_model(cfg: dict):

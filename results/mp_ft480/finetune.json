@@ -1,0 +1,19 @@
+{
+ "epochs_run": 200,
+ "best_epoch": 165,
+ "val_at_best": {
+  "loss": 0.0013266,
+  "e_mae_meV_atom": 7.09,
+  "f_mae_meV_A": 71.13
+ },
+ "val_initial": {
+  "loss": 0.00848887,
+  "e_mae_meV_atom": 26.93,
+  "f_mae_meV_A": 180.95
+ },
+ "E0s_refit_eV": {
+  "3": 4.480368,
+  "15": -4.309139,
+  "16": -11.706791
+ }
+}

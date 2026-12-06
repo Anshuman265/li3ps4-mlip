@@ -1,0 +1,65 @@
+{
+  "checkpoint": "models_local/mace-mp-0-medium.model",
+  "checkpoint_epoch": null,
+  "run_name": "mp_zeroshot",
+  "model": "macemp",
+  "cutoff": 6.0,
+  "removed_Li_index": 9,
+  "hopping_Li_index": 65,
+  "hop_distance_A": 3.1938840582733197,
+  "site_A": [
+    0.00376,
+    8.00093,
+    6.52704
+  ],
+  "site_B": [
+    9.888824751,
+    7.74385,
+    4.34698
+  ],
+  "n_atoms": 127,
+  "n_images_interior": 7,
+  "fmax": 0.05,
+  "endpoint_fmax": 0.01,
+  "endpoint_relax": {
+    "initial": {
+      "converged": true,
+      "steps": 171,
+      "energy_eV": -557.5482788085938
+    },
+    "final": {
+      "converged": true,
+      "steps": 178,
+      "energy_eV": -557.6444702148438
+    }
+  },
+  "neb_converged": true,
+  "neb_steps": 31,
+  "path_A": [
+    0.0,
+    0.4155510018529792,
+    0.818379751145132,
+    1.2465627965431636,
+    1.6484410943578696,
+    2.02823688793195,
+    2.387266625765849,
+    2.75372469335392,
+    3.1296756896881672
+  ],
+  "energy_rel_eV": [
+    0.0,
+    0.005859375,
+    0.00970458984375,
+    -0.00872802734375,
+    -0.01226806640625,
+    -0.0146484375,
+    -0.0521240234375,
+    -0.0859375,
+    -0.09619140625
+  ],
+  "barrier_forward_eV": 0.00970458984375,
+  "barrier_reverse_eV": 0.10589599609375,
+  "delta_E_eV": -0.09619140625,
+  "climbing_image": 2,
+  "wall_s": 242.43421578407288
+}

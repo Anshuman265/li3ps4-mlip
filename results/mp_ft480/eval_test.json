@@ -1,0 +1,74 @@
+{
+  "run_name": "mp_ft480",
+  "model": "macemp",
+  "checkpoint": "/vol/runs/mp_ft480/mp_ft480.model",
+  "checkpoint_epoch": null,
+  "split": "test",
+  "dtype": "float32",
+  "metrics": {
+    "overall": {
+      "n_frames": 1256,
+      "n_atoms": 52153,
+      "e_mae_meV_atom": 3381.0134890006084,
+      "e_rmse_meV_atom": 4303.124463249223,
+      "f_mae_meV_A": 6145.878838512616,
+      "f_rmse_meV_A": 32923.60294197155
+    },
+    "Crystalline": {
+      "n_frames": 888,
+      "n_atoms": 25161,
+      "e_mae_meV_atom": 3883.321659123222,
+      "e_rmse_meV_atom": 4642.119922740267,
+      "f_mae_meV_A": 571.2396826948857,
+      "f_rmse_meV_A": 4195.089970665324
+    },
+    "AIMD": {
+      "n_frames": 126,
+      "n_atoms": 10066,
+      "e_mae_meV_atom": 2075.772107842913,
+      "e_rmse_meV_atom": 3491.4909795753824,
+      "f_mae_meV_A": 2796.896530136474,
+      "f_rmse_meV_A": 15567.283117117824
+    },
+    "iter": {
+      "n_frames": 175,
+      "n_atoms": 11741,
+      "e_mae_meV_atom": 2070.2404507802257,
+      "e_rmse_meV_atom": 2425.4721503813203,
+      "f_mae_meV_A": 232.45778692314343,
+      "f_rmse_meV_A": 364.5177007498685
+    },
+    "RHS": {
+      "n_frames": 50,
+      "n_atoms": 4675,
+      "e_mae_meV_atom": 1952.1496577806179,
+      "e_rmse_meV_atom": 2660.1031082028426,
+      "f_mae_meV_A": 58831.53888240218,
+      "f_rmse_meV_A": 107086.17050145846
+    },
+    "Supercell": {
+      "n_frames": 2,
+      "n_atoms": 480,
+      "e_mae_meV_atom": 246.79369546861412,
+      "e_rmse_meV_atom": 246.9809195529667,
+      "f_mae_meV_A": 62.53826347928563,
+      "f_rmse_meV_A": 125.66042738769728
+    },
+    "dimers": {
+      "n_frames": 15,
+      "n_atoms": 30,
+      "e_mae_meV_atom": 5081.5249419084885,
+      "e_rmse_meV_atom": 8951.720161881567,
+      "f_mae_meV_A": 6758.247278129365,
+      "f_rmse_meV_A": 35528.485927177186
+    },
+    "Li3PS4": {
+      "n_frames": 55,
+      "n_atoms": 4435,
+      "e_mae_meV_atom": 6.753983328807821,
+      "e_rmse_meV_atom": 9.077232368222221,
+      "f_mae_meV_A": 77.39868525986692,
+      "f_rmse_meV_A": 130.4547679073753
+    }
+  }
+}
