@@ -12,8 +12,12 @@ from ..dataset import ATOMIC_NUMBERS
 
 
 class GraphPESModel(nn.Module):
-    def __init__(self, path: str, cutoff: float = 6.0, num_species: int = 3):
+    def __init__(self, path: str, cutoff: float = 6.0, num_species: int = 3, neighbours: str = "batch"):
         super().__init__()
+        # "batch": reuse the batch's own neighbour list (e.g. MLIPCalculator's cutoff + skin Verlet list);
+        # graph-pes trims edges to the model cutoff inside predict(), so this is exact.
+        # "ase": rebuild the list with graph-pes/vesin at the model cutoff on every call (v1 behaviour).
+        self.neighbours = neighbours
         from graph_pes.models import load_model
 
         self.path = path
@@ -25,6 +29,31 @@ class GraphPESModel(nn.Module):
         self.register_buffer("z_table", torch.tensor(ATOMIC_NUMBERS, dtype=torch.long))
 
     def _graph(self, batch):
+        if self.neighbours == "ase":
+            return self._graph_ase(batch)
+        from graph_pes.atomic_graph import AtomicGraph, to_batch
+
+        fdt = torch.get_default_dtype()
+        Z = self.z_table[batch.species].cpu()
+        pos, cell = batch.pos.detach().cpu().to(fdt), batch.cell.detach().cpu().to(fdt)
+        ei, S = batch.edge_index.cpu(), batch.shifts.cpu()
+        eb = batch.batch.cpu()[ei[0]]
+        graphs, start = [], 0
+        for b, nb in enumerate(batch.natoms.tolist()):
+            m = eb == b
+            e, s_ = ei[:, m] - start, S[m].to(fdt)
+            R = pos[start : start + nb]
+            d = (R[e[1]] + s_ @ cell[b] - R[e[0]]).norm(dim=-1)
+            list_cutoff = max(self.cutoff, float(d.max()) + 1e-4) if d.numel() else self.cutoff
+            graphs.append(AtomicGraph(
+                Z=Z[start : start + nb], R=R, cell=cell[b], neighbour_list=e.long(), neighbour_cell_offsets=s_,
+                properties={}, other={}, cutoff=list_cutoff, pbc=torch.ones(3, dtype=torch.bool),
+            ))
+            start += nb
+        g = graphs[0] if len(graphs) == 1 else to_batch(graphs)
+        return g.to(batch.pos.device)
+
+    def _graph_ase(self, batch):
         from ase import Atoms
         from graph_pes.atomic_graph import AtomicGraph, to_batch
 

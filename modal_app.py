@@ -158,7 +158,7 @@ MD_ROOT = f"{VOL_PATH}/md"
 MD_TIMEOUT_S = 3 * 3600  # hard cap per (model, temperature) run
 
 
-def _md(cfg: dict, temperature: float, equil_ps: float, prod_ps: float, nve_ps):
+def _md(cfg: dict, temperature: float, equil_ps: float, prod_ps: float, nve_ps, replica: int = 1):
     import torch
 
     from mlip.md import md_for_config
@@ -168,37 +168,41 @@ def _md(cfg: dict, temperature: float, equil_ps: float, prod_ps: float, nve_ps):
     if not torch.cuda.is_available():
         raise RuntimeError("CUDA not available; refusing to run MD on CPU")
     s = md_for_config(cfg, temperature, TRAIN_XYZ, MD_ROOT, f"{VOL_PATH}/runs", equil_ps, prod_ps,
-                      None if nve_ps is None or nve_ps < 0 else nve_ps)
+                      None if nve_ps is None or nve_ps < 0 else nve_ps, replica=replica)
     volume.commit()
     return s
 
 
 @app.function(image=image, volumes={VOL_PATH: volume}, gpu="T4", timeout=MD_TIMEOUT_S)
-def md_remote(cfg: dict, temperature: float, equil_ps: float, prod_ps: float, nve_ps: float):
-    return _md(cfg, temperature, equil_ps, prod_ps, nve_ps)
+def md_remote(cfg: dict, temperature: float, equil_ps: float, prod_ps: float, nve_ps: float, replica: int = 1):
+    return _md(cfg, temperature, equil_ps, prod_ps, nve_ps, replica)
 
 
 @app.function(image=mace_image, volumes={VOL_PATH: volume}, gpu="T4", timeout=MD_TIMEOUT_S)
-def md_remote_mace(cfg: dict, temperature: float, equil_ps: float, prod_ps: float, nve_ps: float):
-    return _md(cfg, temperature, equil_ps, prod_ps, nve_ps)
+def md_remote_mace(cfg: dict, temperature: float, equil_ps: float, prod_ps: float, nve_ps: float,
+                   replica: int = 1):
+    return _md(cfg, temperature, equil_ps, prod_ps, nve_ps, replica)
 
 
-@app.function(image=image, volumes={VOL_PATH: volume}, cpu=2.0, timeout=1800)
-def analyse_md_remote(run_name: str):
+@app.function(image=image, volumes={VOL_PATH: volume}, cpu=2.0, timeout=3600)
+def analyse_md_remote(run_name: str, replicas: list[int] | None = None):
+    """Analyse each replica directory of a run (writes analysis.json + curves.npz in each)."""
     from mlip.analysis.report import analyse_md_dir
+    from mlip.md import replica_dir
 
     volume.reload()
-    out = analyse_md_dir(f"{MD_ROOT}/{run_name}")
+    out = {r: analyse_md_dir(replica_dir(MD_ROOT, run_name, r)) for r in (replicas or [1])}
     volume.commit()
     return out
 
 
 @app.local_entrypoint()
 def md(config: str, temps: str = "600,700,800", equil_ps: float = 5.0, prod_ps: float = 50.0,
-       nve_ps: float = -1.0, analyse: bool = True):
-    """All temperatures in parallel on T4s. nve_ps < 0: 10 ps NVE at 700 K only.
+       nve_ps: float = -1.0, seeds: str = "1", analyse: bool = True):
+    """All (seed, temperature) pairs in parallel on T4s. nve_ps < 0: 10 ps NVE at 700 K only.
 
-    modal run --detach modal_app.py::md --config configs/schnet.yaml
+    modal run --detach modal_app.py::md --config configs/schnet.yaml --seeds 2,3
+    Replica 1 -> /vol/md/<run>/<T>K (the v1 runs), replica k -> /vol/md/<run>/seed<k>/<T>K.
     """
     import json
 
@@ -207,9 +211,10 @@ def md(config: str, temps: str = "600,700,800", equil_ps: float = 5.0, prod_ps: 
     with open(config) as f:
         cfg = yaml.safe_load(f)
     fn = _pick(cfg, md_remote, md_remote_mace)
-    args = [(cfg, float(T), equil_ps, prod_ps, nve_ps) for T in temps.split(",")]
+    reps = [int(r) for r in seeds.split(",")]
+    args = [(cfg, float(T), equil_ps, prod_ps, nve_ps, r) for r in reps for T in temps.split(",")]
     for s in fn.starmap(args):
-        brief = {k: s.get(k) for k in ("temperature_K", "status")}
+        brief = {k: s.get(k) for k in ("replica", "temperature_K", "status")}
         for stage in ("equil", "nve", "prod"):
             if stage in s:
                 brief[stage] = {k: s[stage].get(k) for k in
@@ -217,8 +222,8 @@ def md(config: str, temps: str = "600,700,800", equil_ps: float = 5.0, prod_ps: 
                                 if s[stage].get(k) is not None}
         print(json.dumps(brief, indent=1))
     if analyse:
-        a = analyse_md_remote.remote(cfg["run_name"])
-        print(json.dumps({"arrhenius": a["arrhenius"]}, indent=1))
+        a = analyse_md_remote.remote(cfg["run_name"], reps)
+        print(json.dumps({r: v["arrhenius"] for r, v in a.items()}, indent=1, default=str))
 
 
 @app.function(image=image, volumes={VOL_PATH: volume}, gpu="T4", timeout=1800)
@@ -307,3 +312,233 @@ def reference():
     print(f"zip: {res['zip_bytes'] / 2**20:.1f} MiB, {len(res['files'])} entries")
     for name, size in res["files"]:
         print(f"{size:>12d}  {name}")
+
+
+# ----------------------------------------------------------------------------- v2 Step 3: active learning
+# Student: SchNet ensemble (3 members) fine-tuned from v1 best.pt; oracle: published MACE (mace_image).
+# Everything lives under /vol/al/, /vol/runs/al_*, /vol/md/al_*; the loop runs in a CPU orchestrator.
+AL_DIR = f"{VOL_PATH}/al"
+AL_ROUNDS, AL_N_PER_ROUND, AL_MEMBERS = 3, 50, 3
+AL_EXPLORE_PS, AL_EXPLORE_T = 20.0, 700.0
+AL_FT = {"lr": 1.0e-4, "epochs": 20, "extra_repeat": 10}
+
+
+def _al_ckpt(name: str) -> str:
+    return f"{VOL_PATH}/runs/{name}/best.pt"
+
+
+def _al_members(round_: int) -> list[str]:
+    return [f"al_r{round_}_m{i}" for i in range(AL_MEMBERS)]
+
+
+@app.function(image=image, volumes={VOL_PATH: volume}, gpu="T4", timeout=3600)
+def al_explore_remote(member_runs: list[str], round_: int):
+    """20 ps NVT at 700 K with the ensemble mean; score every saved frame by the ensemble force spread."""
+    import os
+
+    import numpy as np
+    import torch
+
+    from mlip.al import EnsembleModel, force_sigma, frames_to_atoms, member_forces
+    from mlip.evaluate import load_model
+    from mlip.md import beta_li3ps4_supercell, run_md
+
+    volume.reload()
+    out = f"{AL_DIR}/explore_r{round_}"
+    pool = f"{out}/pool.npz"
+    if os.path.exists(pool):
+        d = np.load(pool)
+        return {"round": round_, "n_frames": int(len(d["time_ps"])), "cached": True}
+    members = [load_model(_al_ckpt(r), "cuda", torch.float32)[0] for r in member_runs]
+    s = run_md(EnsembleModel(members), 6.0, beta_li3ps4_supercell(TRAIN_XYZ), AL_EXPLORE_T, out, equil_ps=0.0,
+               prod_ps=AL_EXPLORE_PS, nve_ps=0.0, device="cuda", seed=100 + round_,
+               meta={"members": member_runs, "round": round_})
+    traj = dict(np.load(f"{out}/traj.npz"))
+    atoms = frames_to_atoms(traj["positions"], traj["numbers"], traj["cell"])
+    sig = force_sigma(member_forces(members, 6.0, atoms, "cuda"))  # [frames, N]
+    np.savez_compressed(pool, positions=traj["positions"], numbers=traj["numbers"], cell=traj["cell"],
+                        time_ps=traj["time_ps"], sigma_max=sig.max(1), sigma_mean=sig.mean(1))
+    volume.commit()
+    return {"round": round_, "n_frames": int(len(traj["time_ps"])), "md_status": s["status"],
+            "sigma_max_median": float(np.median(sig.max(1))), "sigma_max_max": float(sig.max())}
+
+
+@app.function(image=mace_image, volumes={VOL_PATH: volume}, gpu="T4", timeout=1800)
+def al_label_remote_mace(mace_cfg: dict, positions, numbers, cell, out_extxyz: str, info: dict | None = None):
+    """MACE oracle labels for the given frames -> extxyz with energy/forces (label AL-MACE)."""
+    import os
+
+    import numpy as np
+    import torch
+
+    from mlip.al import frames_to_atoms, label_frames, write_labelled
+    from mlip.evaluate import resolve_model
+
+    volume.reload()
+    _prepare_model_files(mace_cfg)
+    model, meta = resolve_model(mace_cfg, f"{VOL_PATH}/runs", "cuda", torch.float32)
+    atoms = frames_to_atoms(np.asarray(positions), np.asarray(numbers), np.asarray(cell))
+    E, F = label_frames(model, meta["cutoff"], atoms, "cuda")
+    os.makedirs(os.path.dirname(out_extxyz), exist_ok=True)
+    write_labelled(out_extxyz, atoms, E, F, extra_info={k: np.asarray(v) for k, v in (info or {}).items()})
+    volume.commit()
+    return {"path": out_extxyz, "n": len(atoms), "E_per_atom_mean": float(np.mean(E) / len(numbers))}
+
+
+@app.function(image=image, volumes={VOL_PATH: volume}, gpu="T4", timeout=1800)
+def al_heldout_remote(member_runs: list[str], heldout_extxyz: str):
+    """Ensemble spread and errors vs MACE on held-out MACE-labelled frames."""
+    import numpy as np
+    import torch
+    from ase.io import read
+
+    from mlip.al import force_sigma, member_forces
+    from mlip.evaluate import load_model
+
+    volume.reload()
+    frames = read(heldout_extxyz, index=":")
+    Fref = np.stack([a.get_forces() for a in frames])
+    members = [load_model(_al_ckpt(r), "cuda", torch.float32)[0] for r in member_runs]
+    F = member_forces(members, 6.0, frames, "cuda")
+    sig = force_sigma(F)
+    return {"members": member_runs, "n_frames": len(frames),
+            "sigma_mean_meV_A": 1e3 * float(sig.mean()), "sigma_max_mean_meV_A": 1e3 * float(sig.max(1).mean()),
+            "ens_mean_f_mae_meV_A": 1e3 * float(np.abs(F.mean(0) - Fref).mean()),
+            "member_f_mae_meV_A": [1e3 * float(np.abs(Fk - Fref).mean()) for Fk in F]}
+
+
+
+def _al_ft_cfg(base: dict, run_name: str, seed: int, init_from: str, extra: list[str], epochs: int) -> dict:
+    import copy
+
+    cfg = copy.deepcopy(base)
+    cfg["run_name"], cfg["seed"] = run_name, seed
+    cfg["data"]["extra_extxyz"] = extra
+    cfg["data"]["extra_repeat"] = AL_FT["extra_repeat"]
+    t = cfg["train"]
+    t.update(init_from=init_from, lr=AL_FT["lr"], max_epochs=epochs, keep="last", time_limit_hours=0.9)
+    t.pop("early_stop_patience", None)
+    return cfg
+
+
+def _al_md_cfg(base: dict, run_name: str) -> dict:
+    return {"run_name": run_name, "model": base["model"], "train": {"dtype": base["train"].get("dtype", "float32")}}
+
+
+@app.function(image=image, volumes={VOL_PATH: volume}, cpu=1.0, timeout=12 * 3600)
+def al_run_remote(schnet_cfg: dict, mace_cfg: dict):
+    """The whole loop (idempotent: finished pieces are reused on a rerun). Writes /vol/al/al_summary.json."""
+    import json
+    import os
+
+    import numpy as np
+
+    from mlip.al import select_random, select_spaced
+
+    def log(*a):
+        print(*a, flush=True)
+
+    volume.reload()
+    os.makedirs(AL_DIR, exist_ok=True)
+    summary = {"settings": {"rounds": AL_ROUNDS, "n_per_round": AL_N_PER_ROUND, "members": AL_MEMBERS,
+                            "explore_ps": AL_EXPLORE_PS, "explore_T": AL_EXPLORE_T, **AL_FT,
+                            "min_sep_ps": 0.1, "init_from": _al_ckpt("schnet")}, "rounds": {}}
+    ft = lambda cfg: train_remote.with_options(gpu="A100-40GB", timeout=3600).spawn(cfg)  # noqa: E731
+    md_calls = {}
+
+    def launch_md(run_name):
+        cfg = _al_md_cfg(schnet_cfg, run_name)
+        md_calls[run_name] = [md_remote.spawn(cfg, T, 5.0, 50.0, -1.0, 1) for T in (600.0, 700.0, 800.0)]
+
+    # held-out MACE-labelled frames: 50 per temperature from the MACE seed-1 production trajectories
+    heldout = f"{AL_DIR}/heldout_mace.extxyz"
+    if not os.path.exists(heldout):
+        pos, num, cell = [], None, None
+        for T in (600, 700, 800):
+            tr = np.load(f"{MD_ROOT}/mace_ref/{T}K/traj.npz")
+            idx = np.linspace(0, len(tr["time_ps"]) - 1, 50).astype(int)
+            pos.append(tr["positions"][idx]); num, cell = tr["numbers"], tr["cell"]
+        al_label_remote_mace.remote(mace_cfg, np.concatenate(pos), num, cell, heldout)
+        volume.reload()
+
+    # round 0: fine-tune 3 members from v1 best.pt, no new data
+    calls = [ft(_al_ft_cfg(schnet_cfg, r, i + 1, _al_ckpt("schnet"), [], AL_FT["epochs"]))
+             for i, r in enumerate(_al_members(0))]
+    [c.get() for c in calls]
+    volume.reload()
+    launch_md("al_r0_m0")
+    summary["rounds"]["0"] = {"n_added": 0, "heldout": al_heldout_remote.remote(_al_members(0), heldout)}
+    log("round 0", summary["rounds"]["0"])
+
+    added = []
+    for k in range(1, AL_ROUNDS + 1):
+        ex = al_explore_remote.remote(_al_members(k - 1), k)
+        volume.reload()
+        pool = np.load(f"{AL_DIR}/explore_r{k}/pool.npz")
+        pick = select_spaced(pool["sigma_max"], pool["time_ps"], AL_N_PER_ROUND, 0.1)
+        path = f"{AL_DIR}/al/round{k}.extxyz"
+        if not os.path.exists(path):
+            al_label_remote_mace.remote(mace_cfg, pool["positions"][pick], pool["numbers"], pool["cell"], path,
+                                        {"al_round": np.full(len(pick), k), "time_ps": pool["time_ps"][pick],
+                                         "sigma_max": pool["sigma_max"][pick]})
+            volume.reload()
+        added.append(path)
+        calls = [ft(_al_ft_cfg(schnet_cfg, r, i + 1, _al_ckpt(f"al_r{k - 1}_m{i}"), list(added), AL_FT["epochs"]))
+                 for i, r in enumerate(_al_members(k))]
+        [c.get() for c in calls]
+        volume.reload()
+        launch_md(f"al_r{k}_m0")
+        summary["rounds"][str(k)] = {
+            "n_added": k * AL_N_PER_ROUND, "explore": ex,
+            "picked_sigma_max_meV_A": [1e3 * float(pool["sigma_max"][pick].min()), 1e3 * float(pool["sigma_max"][pick].max())],
+            "pool_sigma_max_median_meV_A": 1e3 * float(np.median(pool["sigma_max"])),
+            "heldout": al_heldout_remote.remote(_al_members(k), heldout)}
+        log(f"round {k}", summary["rounds"][str(k)])
+        with open(f"{AL_DIR}/al_summary.json", "w") as f:
+            json.dump(summary, f, indent=2, default=float)
+        volume.commit()
+
+    # random control: 150 frames from the same exploration pools (rounds 1-3), one long fine-tune of member 0
+    rpath = f"{AL_DIR}/random/random150.extxyz"
+    if not os.path.exists(rpath):
+        P, T, R = [], [], []
+        for k in range(1, AL_ROUNDS + 1):
+            pool = np.load(f"{AL_DIR}/explore_r{k}/pool.npz")
+            P.append(pool["positions"]); T.append(pool["time_ps"] + 1000.0 * k); R.append(np.full(len(pool["time_ps"]), k))
+            num, cell = pool["numbers"], pool["cell"]
+        P, T, R = np.concatenate(P), np.concatenate(T), np.concatenate(R)
+        pick = select_random(T, AL_ROUNDS * AL_N_PER_ROUND, seed=12345, min_sep_ps=0.1)
+        al_label_remote_mace.remote(mace_cfg, P[pick], num, cell, rpath,
+                                    {"explore_round": R[pick], "time_ps": T[pick] - 1000.0 * R[pick]})
+        volume.reload()
+    ft(_al_ft_cfg(schnet_cfg, "al_rand_m0", 1, _al_ckpt("al_r0_m0"), [rpath], AL_ROUNDS * AL_FT["epochs"])).get()
+    volume.reload()
+    launch_md("al_rand_m0")
+    summary["random"] = {"n_added": AL_ROUNDS * AL_N_PER_ROUND,
+                         "heldout": al_heldout_remote.remote(["al_rand_m0"], heldout)}
+    log("random", summary["random"])
+
+    for run_name, cs in md_calls.items():
+        for c in cs:
+            c.get()
+        volume.reload()
+        summary.setdefault("md", {})[run_name] = analyse_md_remote.remote(run_name, [1])[1]["arrhenius"]
+        log("md", run_name, summary["md"][run_name])
+    with open(f"{AL_DIR}/al_summary.json", "w") as f:
+        json.dump(summary, f, indent=2, default=float)
+    volume.commit()
+    return summary
+
+
+@app.local_entrypoint()
+def al(schnet_config: str = "configs/schnet.yaml", mace_config: str = "configs/mace_ref.yaml"):
+    """modal run --detach modal_app.py::al   (CPU orchestrator; A100 fine-tunes, T4 MD/labelling)."""
+    import json
+
+    import yaml
+
+    with open(schnet_config) as f:
+        s = yaml.safe_load(f)
+    with open(mace_config) as f:
+        m = yaml.safe_load(f)
+    print(json.dumps(al_run_remote.remote(s, m), indent=1, default=str)[:4000])

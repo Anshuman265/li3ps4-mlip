@@ -14,7 +14,7 @@ import numpy as np
 import torch
 import yaml
 
-from .dataset import GraphDataset, collate, fit_energy_reference, force_rms, load_split, subsample
+from .dataset import GraphDataset, build_records, collate, fit_energy_reference, force_rms, load_split, subsample
 from .models import build_model
 
 DTYPES = {"float32": torch.float32, "float64": torch.float64}
@@ -87,8 +87,21 @@ def train(cfg: dict, on_checkpoint=None) -> dict:
     scale = force_rms(train_recs)
     print(f"energy reference (eV) Li/P/S = {e_ref.tolist()}, force RMS scale = {scale:.4f} eV/A", flush=True)
 
+    # Extra labelled frames (active learning): appended to train, each repeated `extra_repeat` times per epoch.
+    extra = []
+    for path in dcfg.get("extra_extxyz") or []:
+        extra += build_records(path, cutoff)
+    if extra:
+        rep = int(dcfg.get("extra_repeat", 1))
+        print(f"extra: {len(extra)} frames x {rep} from {dcfg['extra_extxyz']}", flush=True)
+        train_recs = train_recs + extra * rep
+
     model = build_model(mcfg)
     model.set_normalization(e_ref, scale)
+    if tcfg.get("init_from"):  # fine-tune: weights and normalisation buffers from a checkpoint
+        ck0 = torch.load(tcfg["init_from"], map_location="cpu", weights_only=False)
+        model.load_state_dict(ck0["model"])
+        print(f"initialised from {tcfg['init_from']} (epoch {ck0.get('epoch')})", flush=True)
     model.to(device=device, dtype=dtype)
     print(f"model: {mcfg['name']}, {sum(p.numel() for p in model.parameters()):,} parameters", flush=True)
 
@@ -112,7 +125,7 @@ def train(cfg: dict, on_checkpoint=None) -> dict:
     w_e, w_f = float(tcfg["energy_weight"]), float(tcfg["forces_weight"])
     clip = tcfg.get("grad_clip")
 
-    start_epoch, best = 0, float("inf")
+    start_epoch, best, best_epoch = 0, float("inf"), -1
     last_path, best_path = os.path.join(run_dir, "last.pt"), os.path.join(run_dir, "best.pt")
     if os.path.exists(last_path):
         ck = torch.load(last_path, map_location=device, weights_only=False)
@@ -120,13 +133,16 @@ def train(cfg: dict, on_checkpoint=None) -> dict:
         opt.load_state_dict(ck["optimizer"])
         sched.load_state_dict(ck["scheduler"])
         start_epoch, best = ck["epoch"] + 1, ck["best_val_loss"]
-        g.set_state(ck["rng"])
+        best_epoch = ck.get("best_epoch", -1)
+        if best_epoch < 0 and os.path.exists(best_path):
+            best_epoch = torch.load(best_path, map_location="cpu", weights_only=False)["epoch"]
+        g.set_state(ck["rng"].cpu())
         print(f"resumed from epoch {ck['epoch']} (best val loss {best:.4g})", flush=True)
 
     def save(path, epoch, val):
         ck = {
             "model": model.state_dict(), "optimizer": opt.state_dict(), "scheduler": sched.state_dict(),
-            "epoch": epoch, "best_val_loss": best, "val": val, "rng": g.get_state(),
+            "epoch": epoch, "best_val_loss": best, "best_epoch": best_epoch, "val": val, "rng": g.get_state(),
             "model_config": mcfg, "config": cfg,
         }
         torch.save(ck, path + ".tmp")
@@ -135,7 +151,9 @@ def train(cfg: dict, on_checkpoint=None) -> dict:
     log_path = os.path.join(run_dir, "metrics.jsonl")
     log_every = int(tcfg.get("log_every", 100))
     time_limit = float(tcfg.get("time_limit_hours", 0) or 0) * 3600
-    val = {}
+    # Optional early stop: lr at its floor and no val improvement for `early_stop_patience` epochs.
+    es_patience = tcfg.get("early_stop_patience")
+    val, epoch = {}, start_epoch - 1
     for epoch in range(start_epoch, int(tcfg["max_epochs"])):
         model.train()
         te = time.time()
@@ -171,18 +189,27 @@ def train(cfg: dict, on_checkpoint=None) -> dict:
             flush=True,
         )
         if val["loss"] < best:
-            best = val["loss"]
+            best, best_epoch = val["loss"], epoch
             save(best_path, epoch, val)
         save(last_path, epoch, val)
         if on_checkpoint:
             on_checkpoint()
-        if lr <= min_lr * 1.0001 and sched.num_bad_epochs >= sched.patience:
+        if es_patience is not None:
+            if lr <= min_lr * 1.0001 and epoch - best_epoch >= int(es_patience):
+                print(f"stopping: lr at floor and no val improvement for {epoch - best_epoch} epochs", flush=True)
+                break
+        elif lr <= min_lr * 1.0001 and sched.num_bad_epochs >= sched.patience:
             print("stopping: learning rate reached minimum and val loss plateaued", flush=True)
             break
         if time_limit and time.time() - t0 > time_limit:
             print("stopping: time limit reached; rerun the same command to resume from last.pt", flush=True)
             break
-    return {"run_dir": run_dir, "best_val_loss": best, "last_val": val}
+    if tcfg.get("keep") == "last" and os.path.exists(last_path):
+        # fixed-length fine-tunes: the model used downstream is the final one, not the best on LiPS-25 val
+        import shutil
+
+        shutil.copyfile(last_path, best_path)
+    return {"run_dir": run_dir, "best_val_loss": best, "best_epoch": best_epoch, "last_epoch": epoch, "last_val": val}
 
 
 def main():

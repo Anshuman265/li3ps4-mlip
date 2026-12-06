@@ -12,3 +12,4 @@ cache/
 results/**/*.npz
 .venv-mace/
 /md/
+models_local/

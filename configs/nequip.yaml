@@ -1,6 +1,7 @@
 # NequIP-style equivariant model (e3nn), l_max = 1, 2 layers, one seed.
 # modal run --detach modal_app.py::train --config configs/nequip.yaml
 # Budget: A100-40GB, 3 h hard timeout; best.pt kept by val loss. Rerunning resumes from last.pt.
+# v2: resumed from v1's last.pt (epoch 446) to convergence (early_stop_patience).
 run_name: nequip
 seed: 0
 data:
@@ -31,6 +32,7 @@ train:
   scheduler: {factor: 0.5, patience: 8, min_lr: 1.0e-6}
   log_every: 200
   time_limit_hours: 2.8  # graceful stop inside the 3 h hard timeout
+  early_stop_patience: 15  # v2: stop when lr is at min_lr and val loss hasn't improved for 15 epochs
 modal:
   gpu: A100-40GB
   timeout_hours: 3.0

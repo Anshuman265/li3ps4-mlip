@@ -1,0 +1,65 @@
+{
+  "checkpoint": "runs/schnet/best.pt",
+  "checkpoint_epoch": 131,
+  "run_name": "schnet",
+  "model": "schnet",
+  "cutoff": 6.0,
+  "removed_Li_index": 9,
+  "hopping_Li_index": 65,
+  "hop_distance_A": 3.1938840582733197,
+  "site_A": [
+    0.00376,
+    8.00093,
+    6.52704
+  ],
+  "site_B": [
+    9.888824751,
+    7.74385,
+    4.34698
+  ],
+  "n_atoms": 127,
+  "n_images_interior": 7,
+  "fmax": 0.05,
+  "endpoint_fmax": 0.01,
+  "endpoint_relax": {
+    "initial": {
+      "converged": true,
+      "steps": 145,
+      "energy_eV": -580.5556030273438
+    },
+    "final": {
+      "converged": true,
+      "steps": 145,
+      "energy_eV": -580.4691162109375
+    }
+  },
+  "neb_converged": true,
+  "neb_steps": 62,
+  "path_A": [
+    0.0,
+    0.6250636316125607,
+    1.2601812884649908,
+    1.7963627556454949,
+    2.435517666797075,
+    3.169109974861806,
+    3.6942404773644477,
+    4.260686146807866,
+    4.781143105021602
+  ],
+  "energy_rel_eV": [
+    0.0,
+    0.01513671875,
+    0.05401611328125,
+    0.121337890625,
+    0.0948486328125,
+    0.09503173828125,
+    0.128173828125,
+    0.10638427734375,
+    0.08648681640625
+  ],
+  "barrier_forward_eV": 0.128173828125,
+  "barrier_reverse_eV": 0.04168701171875,
+  "delta_E_eV": 0.08648681640625,
+  "climbing_image": 6,
+  "wall_s": 32.30362391471863
+}

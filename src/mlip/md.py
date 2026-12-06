@@ -189,9 +189,17 @@ def run_md(
     return finish("ok" if summary["prod"]["status"] == "ok" else "unstable_prod")
 
 
+def replica_dir(out_root: str, run_name: str, replica: int = 1) -> str:
+    """Replica 1 (the v1 runs, rng seed 0) lives in <out_root>/<run>/; replica k > 1 in <out_root>/<run>/seed<k>/."""
+    return os.path.join(out_root, run_name, *([f"seed{replica}"] if replica > 1 else []))
+
+
 def md_for_config(cfg: dict, temperature: float, train_extxyz: str, out_root: str, runs_dir: str,
-                  equil_ps=5.0, prod_ps=50.0, nve_ps=None, nve_temperature=700.0, seed=0, device=None) -> dict:
-    """Run the protocol for one model (run config) at one temperature -> <out_root>/<run>/<T>K/."""
+                  equil_ps=5.0, prod_ps=50.0, nve_ps=None, nve_temperature=700.0, replica=1, device=None) -> dict:
+    """Run the protocol for one model (run config) at one temperature -> <replica_dir>/<T>K/.
+
+    `replica` k uses rng seed k - 1 for the initial velocities and the Langevin noise.
+    """
     from .evaluate import resolve_model
     from .train import DTYPES
 
@@ -200,11 +208,12 @@ def md_for_config(cfg: dict, temperature: float, train_extxyz: str, out_root: st
     model, meta = resolve_model(cfg, runs_dir, device, dtype)
     if nve_ps is None:
         nve_ps = 10.0 if abs(temperature - nve_temperature) < 1e-6 else 0.0
-    out_dir = os.path.join(out_root, cfg["run_name"], f"{int(temperature)}K")
+    seed = int(replica) - 1
+    out_dir = os.path.join(replica_dir(out_root, cfg["run_name"], replica), f"{int(temperature)}K")
     return run_md(model, meta["cutoff"], beta_li3ps4_supercell(train_extxyz), temperature, out_dir,
                   equil_ps=equil_ps, prod_ps=prod_ps, nve_ps=nve_ps, device=device, dtype=dtype, seed=seed,
                   meta={"run_name": cfg["run_name"], "model": meta["model"], "checkpoint": meta["checkpoint"],
-                        "checkpoint_epoch": meta["checkpoint_epoch"]})
+                        "checkpoint_epoch": meta["checkpoint_epoch"], "replica": int(replica), "seed": seed})
 
 
 def main():
@@ -221,10 +230,12 @@ def main():
     p.add_argument("--equil-ps", type=float, default=5.0)
     p.add_argument("--prod-ps", type=float, default=50.0)
     p.add_argument("--nve-ps", type=float, default=None, help="default: 10 ps at 700 K only")
+    p.add_argument("--replica", type=int, default=1)
     a = p.parse_args()
     cfg = yaml.safe_load(open(a.config))
     for T in [float(t) for t in a.temps.split(",")]:
-        s = md_for_config(cfg, T, a.train_extxyz, a.out_root, a.runs_dir, a.equil_ps, a.prod_ps, a.nve_ps)
+        s = md_for_config(cfg, T, a.train_extxyz, a.out_root, a.runs_dir, a.equil_ps, a.prod_ps, a.nve_ps,
+                          replica=a.replica)
         print(json.dumps(s, indent=2, default=str))
 
 
