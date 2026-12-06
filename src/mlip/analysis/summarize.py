@@ -518,6 +518,9 @@ def write_summary(root="results"):
         "Per-atom Li force errors on the test-split AIMD and iter frames, binned by the number of S atoms within 3.0 Å "
         "(periodic). Force MAE over Cartesian components, as in the test-set tables.", "",
         cn_table(data, extra.get("cn")), "",
+        "All three models are least accurate for under-coordinated Li (CN <= 2, Li between sites), and NequIP's "
+        "advantage over SchNet is smallest there. The CN <= 2 bin holds only 30 Li atoms, so this is the leading "
+        "clue to why force MAE does not track Ea, not a precise measurement.", "",
         "## Li vacancy-hop NEB", "",
         "128-atom β-Li3PS4 cell, one Li removed (neutral vacancy, no charge compensation), the nearest Li (3.19 Å) hops "
         "into it; endpoints relaxed with each model (BFGS, fmax 0.01 eV/Å), climbing-image NEB with 7 interior images "
@@ -526,10 +529,15 @@ def write_summary(root="results"):
         "minimum below both endpoints, the hop goes through an intermediate site and the energy span is the more "
         "meaningful barrier.", "",
         neb_table(data), "",
+        "The NEB barriers do not match the MD Ea ranking: SchNet has the highest barrier here but the lowest Ea "
+        "(NequIP a low barrier but the highest Ea). This single hop is therefore not the rate-limiting mechanism in "
+        "the MD, and the NEB does not explain the Ea differences.", "",
         "## Active learning (SchNet student, MACE oracle)", "",
         al_table(extra.get("al"), data["mace_ref"]["agg"]), "",
-        "Labels come from MACE, not DFT: this shows the active-learning loop and its data efficiency against the "
-        "oracle, not DFT accuracy.", "",
+        "Held-out force error (member 0 vs MACE) fell 139.5 -> 130.9 meV/Å over three rounds; Ea moved from -0.14 to "
+        "+0.09 eV relative to MACE, overshooting the target. Each point is a single MD seed with a fit error of up to "
+        "±0.12 eV, so no step is significant. The held-out ensemble std did not shrink (25.5 -> 33.1 meV/Å), so the "
+        "uncertainty signal was weak. Labels come from MACE, not DFT.", "",
         "## Per model", "",
     ]
     parts += [model_table(run, d, ref) for run, d in data.items()]

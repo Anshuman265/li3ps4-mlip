@@ -28,15 +28,17 @@ Two v1 conclusions did not survive in their v1 form:
 
 The MD seed-to-seed spread in Ea is 0.03–0.15 eV, as large as most of the v1 differences.
 
-Why might the force error not track Ea? The static and NEB checks give two clues:
-- Every model is least accurate for under-coordinated Li (Li–S CN ≤ 2–3), the configurations of a hop.
-  NequIP's advantage over SchNet is smallest there.
-- In the vacancy-hop NEB, SchNet gets the sign of the site-energy difference wrong relative to MACE.
+Why might the force error not track Ea? The clearest clue is the Li force error by coordination: every model
+is least accurate for under-coordinated Li (Li–S CN ≤ 2, i.e. Li caught between sites), and NequIP's advantage
+over SchNet is smallest there. The CN ≤ 2 bin holds only 30 Li atoms, so this is suggestive, not measured
+precisely. The single-hop NEB does **not** explain the Ea ranking: SchNet has the highest NEB barrier
+(0.128 eV) but the lowest Ea, so this hop is not the rate-limiting mechanism in the MD.
 
-Active learning with MACE as the oracle closed most of SchNet's Ea gap. 100 uncertainty-selected
-MACE-labelled frames moved the student from −0.14 to +0.00 eV relative to MACE. After 150 frames it sat at
-+0.09 ± 0.12 eV. 150 randomly selected frames left it at −0.12 eV, even though they gave a slightly lower
-held-out force MAE (128.8 vs 130.9 meV/Å). This is one MD seed per point against a MACE target, not DFT.
+Active learning with MACE as the oracle (Step 3): over three rounds of 50 uncertainty-selected MACE-labelled
+frames, the student's held-out force error fell from 139.5 to 130.9 meV/Å, and its Ea moved from −0.14 to
++0.09 eV relative to MACE, overshooting the target. Each point is a single MD seed with a fit error of up to
+±0.12 eV, so no individual step is significant. The ensemble force std on held-out frames did not shrink
+(25 → 33 meV/Å), so the uncertainty signal was weak. Labels are MACE, not DFT.
 
 ## Results
 
@@ -82,6 +84,10 @@ endpoints, then runs CI-NEB with 7 images at fmax 0.05 eV/Å.
 **Read MACE as the best available estimate, not DFT.** MACE's profile has an intermediate minimum at
 −0.11 eV, so its relevant barrier is the 0.14 eV energy span.
 
+The NEB barriers do not match the MD Ea ranking: SchNet has the highest barrier here but the lowest Ea
+(and NequIP a low barrier but the highest Ea). This single hop is therefore not the rate-limiting mechanism
+in the MD, and the NEB is not an explanation of the Ea differences.
+
 | model | E_max − E_i (eV) | E_max − E_f (eV) | ΔE (eV) | energy span (eV) |
 |---|---:|---:|---:|---:|
 | SchNet | 0.128 | 0.042 | +0.086 | 0.128 |
@@ -111,13 +117,14 @@ MD (50 at each T).
 The ± on the student Ea is the fit standard error of a single MD seed. For comparison, SchNet's seed-to-seed
 std is 0.026 eV.
 
-**What changed with uncertainty selection:**
-- The low-T diffusion slowed toward MACE's (D 600 K: 2.4e-5 → 4.7e-6, against MACE's 8.1e-6).
-- D at 700 K moved to MACE's value.
-
-**What did not change:**
-- The held-out ensemble spread did not shrink (25 → 33 meV/Å), so here σ is not a convergence signal.
-- Random frames lowered the held-out force MAE slightly more but did not move Ea.
+**Reading:**
+- Held-out force error (member 0 vs MACE) fell 139.5 → 130.9 meV/Å over the three rounds.
+- Ea moved from −0.14 to +0.09 eV relative to MACE, overshooting the target rather than converging on it.
+- Every point is a single MD seed with a fit error of up to ±0.12 eV, so no step, including the
+  apparent hit at 100 frames, is significant.
+- The held-out ensemble std did not shrink (25.5 → 33.1 meV/Å), so the uncertainty signal was weak.
+- The random control reached a similar force error (128.8 meV/Å) with Ea −0.12 eV; given the fit errors this
+  does not separate the two selection strategies.
 
 Full tables are in [results/summary.md](results/summary.md).
 

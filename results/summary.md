@@ -54,6 +54,8 @@ Per-atom Li force errors on the test-split AIMD and iter frames, binned by the n
 | all | 6596 | 89.7 | 81.4 | 46.2 |
 
 
+All three models are least accurate for under-coordinated Li (CN <= 2, Li between sites), and NequIP's advantage over SchNet is smallest there. The CN <= 2 bin holds only 30 Li atoms, so this is the leading clue to why force MAE does not track Ea, not a precise measurement.
+
 ## Li vacancy-hop NEB
 
 128-atom β-Li3PS4 cell, one Li removed (neutral vacancy, no charge compensation), the nearest Li (3.19 Å) hops into it; endpoints relaxed with each model (BFGS, fmax 0.01 eV/Å), climbing-image NEB with 7 interior images (IDPP, FIRE, fmax 0.05 eV/Å), fixed cell. MACE is the best available estimate here, not DFT. Endpoints are inequivalent sites, so forward and reverse barriers differ; where a profile has an interior minimum below both endpoints, the hop goes through an intermediate site and the energy span is the more meaningful barrier.
@@ -64,6 +66,8 @@ Per-atom Li force errors on the test-split AIMD and iter frames, binned by the n
 | NequIP (l=1) | 0.039 | 0.121 | -0.082 | 0.121 | 0.039 / 0.121 | -0.073 | yes (19) |
 | MACE (published, ref.) | 0.027 | 0.076 | -0.049 | 0.138 | 0.063 / 0.138 | -0.112 | yes (45) |
 
+
+The NEB barriers do not match the MD Ea ranking: SchNet has the highest barrier here but the lowest Ea (NequIP a low barrier but the highest Ea). This single hop is therefore not the rate-limiting mechanism in the MD, and the NEB does not explain the Ea differences.
 
 ## Active learning (SchNet student, MACE oracle)
 
@@ -78,7 +82,7 @@ Target: MACE Ea = 0.327 ± 0.123 eV (3 seeds, Step 1). Student MD: member 0, one
 | random | 150 | 0.212 ± 0.140 | -0.115 | 1.58e-05/1.62e-05/4.69e-05 | – (1 model) | 128.8 |
 
 
-Labels come from MACE, not DFT: this shows the active-learning loop and its data efficiency against the oracle, not DFT accuracy.
+Held-out force error (member 0 vs MACE) fell 139.5 -> 130.9 meV/Å over three rounds; Ea moved from -0.14 to +0.09 eV relative to MACE, overshooting the target. Each point is a single MD seed with a fit error of up to ±0.12 eV, so no step is significant. The held-out ensemble std did not shrink (25.5 -> 33.1 meV/Å), so the uncertainty signal was weak. Labels come from MACE, not DFT.
 
 ## Per model
 
